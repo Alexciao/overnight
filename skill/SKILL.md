@@ -25,12 +25,12 @@ overnight start --for ${CLAUDE_SESSION_ID}
 
 If the shell does not find `overnight`, use its full path: `<OVERNIGHT_EXE>`
 
-Add `--hours N` (at most 48) if the work may take more than 10 hours. After that time the mode ends by itself. If the start fails, tell the user in your final report and do the work anyway.
+Add `--hours N` (at most 48) if the work may take more than 10 hours. After that time the mode ends by itself. The start also turns off the lights of the case, keyboard and Stream Deck. If the user wants a part left alone, add `--no-sound`, `--no-lights`, `--no-keyboard`, `--no-streamdeck`, `--no-screens` or `--no-cover`; for only some parts, `--only screens,sound`. Otherwise add none of these. If the start fails, tell the user in your final report and do the work anyway.
 
 ## 2. Work
 
 - Do not wait for answers from the user. Choose the sensible option and note it for the report. This does not give you any permission you did not have before.
-- Do not turn the screens off, minimize apps that are drawing (such as Roblox Studio), change brightness or sound, or close `overnightw.exe`. Apps keep drawing behind the cover.
+- Do not turn the screens off, minimize apps that are drawing (such as Roblox Studio), change brightness, lights or sound, or close `overnightw.exe`. Apps keep drawing behind the cover.
 - If the user touches the PC, the cover goes away and everything is put back. Carry on working and do not start the mode again.
 - Subagents and delegated agents must not run `overnight` themselves. Your start covers them.
 

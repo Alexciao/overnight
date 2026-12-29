@@ -1,11 +1,11 @@
 # Runs the real commands against a pretend PC (fake.json). No screen, sound, shutdown or lock is touched.
-# Without -Part it runs its seven parts at the same time.
+# Without -Part it runs its eight parts at the same time.
 param([int]$Part)
 if (-not $Part) {
-  $jobs = 1..7 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit 7 { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
+  $jobs = 1..8 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit 8 { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
   $all = $jobs | Receive-Job -Wait; $all | Where-Object { $_ -notmatch '^exit ' }
-  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 7) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
-  exit [int]($good -ne 7)
+  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 8) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
+  exit [int]($good -ne 8)
 }
 $exe = "$PSScriptRoot\overnight.exe"; $root = Join-Path ([IO.Path]::GetTempPath()) "overnight-test-$PID"; $script:n = 0; $script:bad = 0
 function New-Pc { $script:d = "$root\$((++$script:n))"; New-Item -ItemType Directory -Force $d | Out-Null
@@ -122,13 +122,26 @@ on show task "Other agent" --for b --screen 2 --at top-left; Check 'another agen
 on show stat title=T value=5 --for a --at '10%,20%' --id s2; Check 'a free position' (Wait-For { @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 344) -le 2 -and [math]::Abs($_.Y + $_.H / 2 - 288) -le 2 }).Count -eq 1 })
 on show clock --for a --at bottom; Check 'two cards in one place are stacked' (Wait-For { $b = @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 1720) -le 2 }); $b.Count -eq 2 -and [math]::Abs($b[0].Y - $b[1].Y) -ge $b[0].H })
 $b = (Get-Layout).Count; on show clock --for b --at bottom; Start-Sleep 2; Check 'two agents show the same clock: drawn once' ((Get-Layout).Count -eq $b); on hide clock --for b
-on settings scale=3; $w = @(Get-Layout).W; Check 'settings: the cards grow at once, and it is kept' ((Wait-For { ((Get-Layout).W | Measure-Object -Sum).Sum -gt 1.3 * ($w | Measure-Object -Sum).Sum }) -and $out -eq 'scale=3'); on settings; $c1 = $out -eq 'scale=3'; on settings scale=big; Check '  a wrong size is refused' ($c1 -and $code -eq 1); on settings scale=2
+on settings scale=3; $w = @(Get-Layout).W; Check 'settings: the cards grow at once, and it is kept' ((Wait-For { ((Get-Layout).W | Measure-Object -Sum).Sum -gt 1.3 * ($w | Measure-Object -Sum).Sum }) -and $out -match '^scale=3'); on settings; $c1 = $out -match '^scale=3'; on settings scale=big; Check '  a wrong size is refused' ($c1 -and $code -eq 1); on settings scale=2
 on status; Check 'status lists the cards' ($out -match 'Card: task \(task\), screen primary, bottom, for a')
 on stop --for a; Check 'an agent stops: only its cards go away' ((Wait-For { (Get-Layout).Count -eq 1 }) -and (Get-Card task).Owner -eq 'b')
 on hide task --for b; Check 'hide' ((Wait-For { (Get-Layout).Count -eq 0 }) -and $out -match '1 card hidden')
 on show task z --for b; [void](Wait-For { (Get-Layout).Count -eq 1 }); Check 'a card that stands still: the drawing process ends' ((Wait-For { (Get-PanelId) -eq 0 }) -or (Wait-For { (Get-PanelId) -eq 0 }) -or (Wait-For { (Get-PanelId) -eq 0 }))
 $old = (Get-Layout)[0].File; on set task zz --for b; Check '  and comes back for a change' (Wait-For { (Get-Layout)[0].File -ne $old })
 on stop --for b; Check 'cards change nothing about the restore' ((Test-Normal) -and (Wait-For { (Get-PanelId) -eq 0 }) -and -not (Get-ChildItem "$d\cards\*.json"))
+}
+if ($Part -eq 8) {
+function New-LightPc { New-Pc; Edit-Pc { $p.Lights = @{ C = @{ Name = 'case'; Part = 'lights'; Value = '100' }; K = @{ Name = 'keys'; Part = 'keyboard'; Value = '180' }; D = @{ Name = 'deck'; Part = 'streamdeck'; Value = '89' } } } }
+function Test-Lights($c, $k, $s) { $l = (Get-Pc).Lights; $l.C.Value -eq $c -and $l.K.Value -eq $k -and $l.D.Value -eq $s }
+New-LightPc; on start; Check 'lights: case, keyboard and Stream Deck go dark too' ((Test-Lights 0 0 0) -and (Test-Dark) -and $out -match 'case dark')
+on start --for b; Check '  a second start keeps the old values' ((Get-Saved).Lights.K.Value -eq '180' -and (Get-Saved).Lights.D.Value -eq '89')
+Stop-Process -Id (Get-CoverId) -Force; [void](Wait-For { -not (Test-Cover) }); on start; Check '  also after a crash' ((Get-Saved).Lights.K.Value -eq '180'); on stop; Check '  and stop brings them back exactly' ($code -eq 0 -and (Test-Lights 100 180 89) -and (Test-Normal))
+on start; Edit-Pc { $p.Lights.K.Broken = $true }; on stop; Check 'a light that does not come back: said, the rest is back' ($code -eq 2 -and $out -match 'keys: light is NOT back to 180' -and (Test-Normal) -and (Get-Pc).AtSignIn); Edit-Pc { $p.Lights.K.Broken = $false }; on stop; Check '  and the next stop does it' ($code -eq 0 -and (Test-Lights 100 180 89))
+on start --only sound; $p = Get-Pc; Check '--only sound: nothing but the sound' ($p.Sounds.S.Muted -and $p.Screens.A.Value -eq 80 -and (Test-Lights 100 180 89) -and $out -match 'not covered'); on show task x; Check '  a card says that nobody sees it' ($out -match 'not covered'); on stop; Check '  and back' (Test-Normal)
+Edit-Pc { $p.Screens.B.CanOff = $true }; on start --only screens; $p = Get-Pc; Check '--only screens: dimmed without cover, never off, sound stays' ($p.Screens.B.Value -eq 0 -and $p.Screens.B.Power -eq 1 -and -not $p.Sounds.S.Muted); on stop
+on start --no-sound --no-keyboard; $p = Get-Pc; Check '--no-...: leaves out just those' (-not $p.Sounds.S.Muted -and (Test-Lights 0 180 0) -and $p.Screens.A.Value -eq 0); on stop; Check '  and back' ((Test-Normal) -and (Test-Lights 100 180 89) -and (Get-Pc).Screens.B.Power -eq 1)
+on settings keyboard=off; on start; Check 'settings: a plain start leaves out the keyboard' (Test-Lights 0 180 0); on stop; on start --only keyboard; Check '  unless asked for' (Test-Lights 100 0 89); on stop
+on start --only nothing; $c1 = $code; on start --no-nothing; $c2 = $code; on stop --no-sound; $c3 = $code; on start --only sound --no-sound; Check 'wrong parts are refused' ($c1 -eq 1 -and $c2 -eq 1 -and $c3 -eq 1 -and $code -eq 1 -and (Test-Normal))
 }
 if ($Part -eq 7) {
 New-Pc; on start --for a; $f = "$d\render.log"; Set-Content $f "Frame 10%`nFrame 20%"

@@ -17,7 +17,8 @@ public class Card {
   public bool Uses(string field) { return Regex.IsMatch(Template, @"\{\{(#if\s+|#each\s+)?" + Regex.Escape(field) + @"(\||\}\})"); }
 }
 
-public class Settings { public double Scale = 2; }   // Scale: size of all cards; 2 is readable from a bed
+// Scale: size of all cards; 2 is readable from a bed. Skip: parts that start leaves alone unless asked.
+public class Settings { public double Scale = 2; public List<string> Skip = new List<string>(); }
 
 public class CardStore {
   readonly Store store; public readonly string Dir; static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 20000000 };

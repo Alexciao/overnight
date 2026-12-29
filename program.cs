@@ -16,8 +16,8 @@ class Warning : Form { protected override bool ShowWithoutActivation { get { ret
 static partial class Program {
   const string Help = @"overnight - keeps apps running behind dark, silent screens
 
-  overnight start    [--for NAME] [--hours N]   save everything, cover, darken, mute
-                     [--dim | --black]
+  overnight start    [--for NAME] [--hours N]   save everything, then darken and mute
+                     [--dim | --black] [--no-PART ...] [--only PART,PART]
   overnight stop     [--for NAME]               put everything back
   overnight stop     --shutdown | --lock        put everything back, then shut down or lock
   overnight status
@@ -29,6 +29,17 @@ static partial class Program {
   --black      only the black cover; brightness stays as it is.
                Without these, each screen is turned off if it can be woken again by the
                PC, else dimmed, else only covered in black.
+  --no-PART    leave this alone, for example --no-sound or --no-lights. The parts are:
+                 cover       the black windows
+                 screens     brightness, or off
+                 sound       mute
+                 lights      the lights of the PC's case
+                 keyboard    its lights
+                 streamdeck  its brightness
+  --only PARTS only these, for example --only sound or --only screens,lights.
+               overnight settings keyboard=off changes what a plain start does.
+               Without the cover, screens are dimmed and never turned off, and keys and
+               mouse do not end the mode; use stop.
   --dry-run    with stop: really put everything back, but only say what would come after.
 
 A key, a click or a clear mouse movement also puts everything back.
@@ -44,17 +55,22 @@ Cards, to show something on the dark screens:
     Win.SetProcessDpiAwarenessContext((IntPtr)(-4));
     var o = new Dictionary<string, string>(); string verb = a.Length > 0 ? a[0].ToLowerInvariant() : "help";
     if (verb == "help" && a.Length > 1 && a[1].ToLowerInvariant() == "cards") { Console.WriteLine(CardHelp); return 0; }
-    bool cards = CardVerbs.Contains(verb); var words = new List<string>();
+    bool cards = CardVerbs.Contains(verb); var words = new List<string>(); var skip = new List<string>();
     for (int i = 1; i < a.Length; i++) {
       var k = a[i].ToLowerInvariant(); if (verb == "stop" && (k == "shutdown" || k == "lock")) k = "--" + k;
-      if (new[] { "--shutdown", "--lock", "--dry-run", "--fake", "--dim", "--black", "--all" }.Contains(k)) o[k] = "";
-      else if (new[] { "--for", "--hours", "--dir", "--night", "--seconds" }.Concat(cards ? CardOptions : new string[0]).Contains(k)) { if (i + 1 >= a.Length || a[i + 1].StartsWith("--") || a[i + 1].Trim() == "") return Usage(k + " needs a value"); o[k] = a[++i].Trim(); }
+      if (k.StartsWith("--no-")) { string part = k.Substring(5); if (!Engine.Parts.Contains(part)) return Usage("there is no part \"" + part + "\"; there are " + string.Join(", ", Engine.Parts)); skip.Add(part); }
+      else if (new[] { "--shutdown", "--lock", "--dry-run", "--fake", "--dim", "--black", "--all" }.Contains(k)) o[k] = "";
+      else if (new[] { "--for", "--hours", "--dir", "--night", "--seconds", "--only" }.Concat(cards ? CardOptions : new string[0]).Contains(k)) { if (i + 1 >= a.Length || a[i + 1].StartsWith("--") || a[i + 1].Trim() == "") return Usage(k + " needs a value"); o[k] = a[++i].Trim(); }
       else if (cards && !k.StartsWith("--")) words.Add(a[i]);
       else return Usage("unknown option " + a[i]); }
     if (o.ContainsKey("--all") && verb != "hide") return Usage("--all belongs to hide");
     if (o.ContainsKey("--shutdown") && o.ContainsKey("--lock")) return Usage("choose --shutdown or --lock, not both");
     if (verb != "stop" && !verb.StartsWith("_") && (o.ContainsKey("--shutdown") || o.ContainsKey("--lock") || o.ContainsKey("--dry-run"))) return Usage("--shutdown, --lock and --dry-run belong to stop");
     if (o.ContainsKey("--dim") && o.ContainsKey("--black")) return Usage("choose --dim or --black, not both");
+    if (verb != "start" && (skip.Count > 0 || o.ContainsKey("--only"))) return Usage("--no-... and --only belong to start");
+    if (skip.Count > 0 && o.ContainsKey("--only")) return Usage("choose --only or --no-..., not both");
+    var only = o.ContainsKey("--only") ? o["--only"].ToLowerInvariant().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries) : null;
+    if (only != null && (only.Length == 0 || only.Any(x => !Engine.Parts.Contains(x)))) return Usage("--only needs one or more of " + string.Join(", ", Engine.Parts));
     if (verb != "start" && (o.ContainsKey("--dim") || o.ContainsKey("--black"))) return Usage("--dim and --black belong to start");
     double hours = 10; if (o.ContainsKey("--hours") && (!double.TryParse(o["--hours"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hours) || !(hours > 0 && hours <= 48))) return Usage("--hours must be more than 0 and at most 48");
     if (verb == "help" || verb == "--help" || verb == "-h") { Console.WriteLine(Help); return 0; }
@@ -66,7 +82,7 @@ Cards, to show something on the dark screens:
       string who = o.ContainsKey("--for") ? o["--for"] : null, end = o.ContainsKey("--shutdown") ? "shutdown" : o.ContainsKey("--lock") ? "lock" : null;
       if (cards || verb == "_panel") Draw.Scale = new CardStore(store).Settings().Scale;
       switch (verb) {
-        case "start": return Start(who ?? "you", hours, o.ContainsKey("--dim") ? "dim" : o.ContainsKey("--black") ? "black" : null);
+        case "start": return Start(who ?? "you", hours, o.ContainsKey("--dim") ? "dim" : o.ContainsKey("--black") ? "black" : null, only != null ? only.Distinct().ToList() : Engine.Parts.Except(skip).Except(new CardStore(store).Settings().Skip).ToList());
         case "stop": return Stop(who, end, o.ContainsKey("--dry-run"));
         case "status": return Status();
         case "_cover": return CoverMain(o["--night"]);
@@ -89,22 +105,27 @@ Cards, to show something on the dark screens:
     catch (Exception e) { store.Log("WMI start failed: " + e.Message); }
     Process.Start(new ProcessStartInfo(WExe().Trim('"'), args + common) { UseShellExecute = true, WorkingDirectory = store.Dir }); }
 
-  static int Start(string who, double hours, string mode) {
+  static int Start(string who, double hours, string mode, List<string> parts) {
+    if (parts.Count == 0) throw new Exception("nothing is left to do; see overnight settings");
+    if (!parts.Contains("cover") && mode == null) mode = "dim";
     return store.Locked(() => {
       var s = store.Load(); eng.DropDeadHolds(s); if (s.Holds.Count == 0) s.Ending = null;   // an old wish to shut down must not come true another night
       DropCards(s.Holds.Keys.Concat(new[] { who }));
       bool had = s.Holds.ContainsKey(who); s.Holds[who] = new Hold { Session = eng.Hw.Session(), UntilUtcTicks = DateTime.UtcNow.AddHours(hours).Ticks };
       bool active = s.On && s.Run != null && store.IsHeld("cover.lock");
-      if (active) { store.Save(s); store.Log("start for " + who + ", already on"); Console.WriteLine("Overnight mode was already on. It now also waits for \"" + who + "\"." + (mode != s.Mode ? " The screens stay the way they were started." : "")); return 0; }
-      s.On = true; s.Mode = mode; s.Run = Guid.NewGuid().ToString("N"); store.Log("start for " + who);
+      if (active) { store.Save(s); store.Log("start for " + who + ", already on"); Console.WriteLine("Overnight mode was already on. It now also waits for \"" + who + "\"." + (mode != s.Mode || !Engine.Parts.All(p => s.Has(p) == parts.Contains(p)) ? " It keeps the options it was started with." : "")); return 0; }
+      s.On = true; s.Mode = mode; s.Parts = parts; s.Run = Guid.NewGuid().ToString("N"); store.Log("start for " + who);
       List<string> warn;
       try { warn = eng.Darken(s, false); Detach("_cover --night " + s.Run);
         var until = DateTime.UtcNow.AddSeconds(15); while (!CoverReady(s.Run)) { if (DateTime.UtcNow > until) throw new Exception("the black cover did not appear"); Thread.Sleep(50); }
       } catch (Exception e) { if (!had) s.Holds.Remove(who); eng.End(s, "start failed: " + e.Message); throw new Exception(e.Message + ". Everything was put back."); }
       foreach (var w in warn) Console.WriteLine("Note: " + w);
-      Console.WriteLine("Overnight mode is on for \"" + who + "\": " + DescribeScreens(s) + ", sound muted (" + s.Sounds.Count + " devices)."); return 0; }); }
-  static string DescribeScreens(State s) { int off = s.Screens.Values.Count(x => x.Off), dim = s.Mode == "black" ? 0 : s.Screens.Count - off;
-    return "all screens covered in black" + (off > 0 ? ", " + off + " turned off" : "") + (dim > 0 ? ", " + dim + " dimmed" : ""); }
+      Console.WriteLine("Overnight mode is on for \"" + who + "\": " + Describe(s) + ".");
+      if (!s.Has("cover")) Console.WriteLine("The screens are not covered, so keys and mouse do not end it. Use overnight stop."); return 0; }); }
+  static string Describe(State s) {
+    int off = s.Screens.Values.Count(x => x.Off), dim = s.Mode == "black" || !s.Has("screens") ? 0 : s.Screens.Count - off; var r = new List<string>();
+    if (s.Has("cover")) r.Add("all screens covered in black"); if (off > 0) r.Add(off + " turned off"); if (dim > 0) r.Add(dim + " dimmed"); if (s.Has("sound")) r.Add("sound muted (" + s.Sounds.Count + " devices)");
+    r.AddRange(s.Lights.Values.Select(x => x.Name + " dark")); return r.Count == 0 ? "nothing to change on this PC" : string.Join(", ", r); }
   static bool CoverReady(string run) { try { return File.ReadAllText(store.At("cover.ready")).StartsWith(run) && store.IsHeld("cover.lock"); } catch (IOException) { return false; } }
 
   static int Stop(string who, string end, bool dry) {
@@ -119,7 +140,7 @@ Cards, to show something on the dark screens:
       return 0; });
     if (left == null) { Console.WriteLine("Your part is ended. The mode stays on, because others still work: " + others + "." + (then == null ? "" : " When the last one stops: " + then + ".")); return 0; }
     if (!WaitCoverGone()) left.Add("The black cover did not close by itself; it was ended.");
-    Console.WriteLine(left.Count == 0 ? "Overnight mode is off. Brightness and sound are as they were." : "Overnight mode is off, but not everything is back:");
+    Console.WriteLine(left.Count == 0 ? "Overnight mode is off. Everything is as it was." : "Overnight mode is off, but not everything is back:");
     foreach (var l in left) Console.WriteLine("- " + l); if (left.Count > 0) Console.WriteLine("The saved values are kept. They are tried again at the next stop and at the next sign-in.");
     if (who == null && others != "") Console.WriteLine("Note: these were still working: " + others + ".");
     if (then != null && dry) Console.WriteLine("Dry run: now it would " + (then == "lock" ? "lock the PC." : "shut down the PC after a 60-second warning."));
@@ -139,8 +160,10 @@ Cards, to show something on the dark screens:
     foreach (var c in new CardStore(store).All().Where(c => live.Any(h => h.Key == c.Owner))) Console.WriteLine("Card: " + c.Id + " (" + c.Component + "), " + Where(c) + ", for " + c.Owner);
     foreach (var x in s.Screens.Values) Console.WriteLine("Saved: screen " + x.Name + ", brightness " + x.Value + (x.Off ? ", on" : ""));
     foreach (var x in s.Sounds.Values) Console.WriteLine("Saved: " + x.Name + ", volume " + Math.Round(x.Volume * 100) + "%" + (x.Muted ? ", muted" : ""));
+    foreach (var x in s.Lights.Values) Console.WriteLine("Saved: " + x.Name + ", " + x.Value);
     eng.Hw.EachScreen(d => { var v = d.Get(); var p = d.Power(); Console.WriteLine("Now: screen " + d.Name + ", " + (p != null && p != 1 ? "turned off, " : "") + (v == null ? "does not answer brightness commands" : "brightness " + v)); });
     eng.Hw.EachSound(d => { var v = d.Get(); Console.WriteLine("Now: " + d.Name + ", " + (v == null ? "does not answer" : "volume " + Math.Round(v.Volume * 100) + "%" + (v.Muted ? ", muted" : ""))); });
+    eng.Hw.EachLight(d => { var v = d.Get(); Console.WriteLine("Light: " + d.Name + " (" + d.Part + ")" + (s.Lights.ContainsKey(d.Id) ? ", dark now" : v == null ? ", brightness unknown, so it is left alone" : v == d.Dark ? ", dark" : d.Part == "keyboard" ? ", on" : ", " + v)); });
     return 0; }
 
   // Runs at the next sign-in if values were still waiting, for example after a power cut. A screen or sound device can appear a little late.
@@ -202,9 +225,11 @@ Cards, to show something on the dark screens:
   static int CoverMain(string id) {
     run = id; coverLock = store.WaitHold("cover.lock", 12000); if (coverLock == null) { store.Log("an older cover did not close"); return 1; }
     var ctx = new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(ctx);
-    var born = Stopwatch.StartNew();
-    if (!fake) {
-      SetThreadExecutionState(0x80000000 | 0x1 | 0x2);   // Windows must not turn the screens off: Studio stops drawing then
+    var born = Stopwatch.StartNew(); var started = store.Load(); bool cover = started.Has("cover");
+    if (!fake) SetThreadExecutionState(0x80000000 | 0x1 | (cover || started.Has("screens") ? 0x2u : 0));
+    if (!fake) Microsoft.Win32.SystemEvents.SessionEnding += (x, e) => { try { CloseCover("Windows was shutting down"); } catch { } };
+    if (!fake && cover) {
+      // Windows was told above not to turn the screens off: apps such as Studio stop drawing then.
       Place();
       Action<string> touched = why => { if (!ending && born.ElapsedMilliseconds > 3000) ctx.Post(delegate { CloseCover(why); }, null); };   // 3 s to let go of the mouse after starting it
       // Input made by programs (the "injected" flags) does not count, only a real hand.
@@ -212,16 +237,15 @@ Cards, to show something on the dark screens:
       kk = delegate(int c, IntPtr w, IntPtr l) { if (c >= 0 && ((int)w == 0x100 || (int)w == 0x104)) { var k = (KB)Marshal.PtrToStructure(l, typeof(KB)); if ((k.flags & 0x10) == 0) touched("a key was pressed"); } return CallNextHookEx(IntPtr.Zero, c, w, l); };
       var mod = GetModuleHandle(null); mouseHook = SetWindowsHookEx(14, mk, mod, 0); keyHook = SetWindowsHookEx(13, kk, mod, 0); if (mouseHook == IntPtr.Zero || keyHook == IntPtr.Zero) { store.Log("cannot watch mouse and keyboard, so no cover"); return 1; }
       Microsoft.Win32.SystemEvents.SessionSwitch += (x, e) => { if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock) touched("the PC was unlocked"); };
-      Microsoft.Win32.SystemEvents.SessionEnding += (x, e) => { try { CloseCover("Windows was shutting down"); } catch { } };
     }
     File.WriteAllText(store.At("cover.ready"), run + " " + Process.GetCurrentProcess().Id);
     int tick = 0; string ses = eng.Hw.Session(), cardTrouble = null; var t = new System.Windows.Forms.Timer { Interval = fake ? 100 : 500 };
     t.Tick += delegate { if (ending) return; try {
-        if (!fake && ++tick % 2 == 0) Place();
+        if (!fake && cover && ++tick % 2 == 0) Place();
         if (fake && File.Exists(store.At("touch"))) { File.Delete(store.At("touch")); CloseCover("a key was pressed"); return; }
         var s = store.Watch(); if (!s.On || s.Run != run) { CloseCover(null); return; }
         if (!s.Holds.Values.Any(h => h.Session == ses && h.UntilUtcTicks > DateTime.UtcNow.Ticks)) CloseCover("no one is working any more");
-        if (!ending) try { CardsTick(); } catch (Exception e) { if (e.Message != cardTrouble) store.Log("cards: " + (cardTrouble = e.Message)); }
+        if (!ending && cover) try { CardsTick(); } catch (Exception e) { if (e.Message != cardTrouble) store.Log("cards: " + (cardTrouble = e.Message)); }
       } catch (Exception e) { store.Log("cover: " + e.Message); } }; t.Start();
     // A screen can miss the first command, or not stay off, so check a few times in the first minute.
     new Thread(() => { for (int i = 0; i < 5 && !ending; i++) { Thread.Sleep(fake ? 500 : i == 0 ? 4000 : 10000); try { store.Locked(() => { var s = store.Load(); if (!ending && s.On && s.Run == run) eng.Darken(s, true); return 0; }); } catch (Exception e) { store.Log("retry: " + e.Message); } } }) { IsBackground = true }.Start();

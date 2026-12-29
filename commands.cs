@@ -35,8 +35,11 @@ COMPONENT can also be your own .xaml file; see components\README.md.";
   static readonly string ComponentDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "components");
   static int SettingsCommand(List<string> words) {
     var cards = new CardStore(store); var s = cards.Settings();
-    foreach (var w in words) { double n; if (!w.StartsWith("scale=") || !Fill.Number(w.Substring(6), out n) || n < 0.3 || n > 8) throw new Exception("the only setting is scale, a number from 0.3 to 8, for example: overnight settings scale=2.5"); s.Scale = n; }
-    if (words.Count > 0) { cards.Save(s); Draw.Scale = s.Scale; } Console.WriteLine("scale=" + s.Scale.ToString(CultureInfo.InvariantCulture)); return 0; }
+    foreach (var w in words) { var m = Regex.Match(w.ToLowerInvariant(), @"^(\w+)=(.+)$"); string k = m.Groups[1].Value, v = m.Groups[2].Value; double n;
+      if (k == "scale" && Fill.Number(v, out n) && n >= 0.3 && n <= 8) s.Scale = n;
+      else if (Engine.Parts.Contains(k) && (v == "on" || v == "off")) { s.Skip.Remove(k); if (v == "off") s.Skip.Add(k); }
+      else throw new Exception("\"" + w + "\" is not a setting. There are scale=2 (0.3 to 8) and, with on or off: " + string.Join(", ", Engine.Parts)); }
+    if (words.Count > 0) { cards.Save(s); Draw.Scale = s.Scale; } Console.WriteLine("scale=" + s.Scale.ToString(CultureInfo.InvariantCulture)); foreach (var p in Engine.Parts) Console.WriteLine(p + "=" + (s.Skip.Contains(p) ? "off" : "on")); return 0; }
   static string Where(Card c) { return (c.Screen == "all" ? "all screens" : "screen " + c.Screen) + ", " + c.At; }
   static void DropCards(IEnumerable<string> keep) { try { new CardStore(store).KeepOnly(new HashSet<string>(keep)); } catch (Exception e) { store.Log("removing cards: " + e.Message); } }
 
@@ -86,7 +89,7 @@ COMPONENT can also be your own .xaml file; see components\README.md.";
     if (verb == "show") { c = MakeCard(who, words, o, notes); cards.Locked(() => { var others = cards.All().Where(x => x.Owner == who && x.Id != c.Id).ToList(); if (others.Count >= 8) throw new Exception("you already show 8 cards; hide one first"); int busy = others.Concat(new[] { c }).Count(x => !x.Uses("time")); if (busy > 3) notes.Add("You now show " + busy + " cards. Up to 3 stay easy to read."); cards.Save(c); return 0; }); }
     else { if (words.Count == 0) throw new Exception("say which card to change"); c = null; cards.Locked(() => { c = cards.Get(who, words[0]); if (c == null) throw new Exception("there is no card \"" + words[0] + "\" for \"" + who + "\"; make it with show"); Change(c, words.Skip(1), o, notes, true); cards.Save(c); return 0; }); }
     bool on = s.On && store.IsHeld("cover.lock"); var hidden = Draw.ScreensOf(c, Places.Now(fake)).Where(p => { SavedScreen x; return p.Id != null && s.Screens.TryGetValue(p.Id, out x) && x.Off; }).ToList();
-    if (!on) notes.Add("The mode is off right now, so nobody sees this."); else if (hidden.Count > 0) notes.Add("Screen " + string.Join(", ", hidden.Select(p => p.Number)) + " is turned off, so nobody sees the card there. Use another screen, or start with --dim.");
+    if (!on) notes.Add("The mode is off right now, so nobody sees this."); else if (!s.Has("cover")) notes.Add("The screens are not covered this time, so nobody sees the card."); else if (hidden.Count > 0) notes.Add("Screen " + string.Join(", ", hidden.Select(p => p.Number)) + " is turned off, so nobody sees the card there. Use another screen, or start with --dim.");
     Console.WriteLine((verb == "show" ? "Showing " : "Changed ") + c.Id + " (" + Where(c) + ")."); foreach (var n in notes) Console.WriteLine("Note: " + n); return 0; }
 
   static int HideCard(string who, List<string> words, bool all) {

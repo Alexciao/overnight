@@ -5,6 +5,7 @@ using System.Web.Script.Serialization;
 
 public class SavedScreen { public string Name; public int Value; public bool Off; }   // Off: we turned it off, not only dimmed it
 public class SavedSound { public string Name; public bool Muted; public float Volume; }
+public class SavedLight { public string Name, Value; }
 public class Hold { public string Session; public long UntilUtcTicks; }
 public class State {
   public bool On;             // the mode should be on
@@ -12,11 +13,14 @@ public class State {
   public string Ending;       // "shutdown" or "lock", waiting for the last agent
   public string Mode;         // null, "dim" or "black": the darkest thing allowed this night
   public Dictionary<string, bool> CanOff = new Dictionary<string, bool>();   // learned per screen, kept between nights
+  public List<string> Parts;  // what this night uses; null means everything
+  public bool Has(string part) { return Parts == null || Parts.Contains(part); }
   public string Note;         // how the mode last ended
   public Dictionary<string, SavedScreen> Screens = new Dictionary<string, SavedScreen>();
   public Dictionary<string, SavedSound> Sounds = new Dictionary<string, SavedSound>();
+  public Dictionary<string, SavedLight> Lights = new Dictionary<string, SavedLight>();
   public Dictionary<string, Hold> Holds = new Dictionary<string, Hold>();
-  public bool AnythingSaved { get { return Screens.Count + Sounds.Count > 0; } }
+  public bool AnythingSaved { get { return Screens.Count + Sounds.Count + Lights.Count > 0; } }
 }
 
 public class ScreenDevice { public string Id, Name; public Func<int?> Get; public Func<int, bool> Set, SetPower; public Func<int?> Power; public Func<bool?> CanOff; }   // Power: 1 on, 4 light sleep
@@ -24,6 +28,7 @@ public class SoundDevice { public string Id, Name; public Func<SavedSound> Get; 
 public interface IHardware {
   void EachScreen(Action<ScreenDevice> f);
   void EachSound(Action<SoundDevice> f);
+  void EachLight(Action<LightDevice> f);
   string Session();                  // changes at every sign-in, so agents from before a restart do not count
   void RestoreAtSignIn(bool on);     // safety net for a crash or power cut
   void Shutdown(); void Lock();
@@ -63,6 +68,7 @@ public class Store {
 }
 
 public class Engine {
+  public static readonly string[] Parts = { "cover", "screens", "sound", "lights", "keyboard", "streamdeck" };
   public readonly Store Store; public readonly IHardware Hw;
   public Engine(Store s, IHardware h) { Store = s; Hw = h; }
 
@@ -74,7 +80,7 @@ public class Engine {
   // Saves first, then changes. "active" = the mode is running now, so what is saved must stay as it is.
   // When it is not running, a value left over from a failed restore is only replaced if the device clearly no longer has what we set.
   public List<string> Darken(State s, bool active) {
-    var warn = new List<string>(); var seen = new HashSet<string>(); bool useScreens = s.Mode != "black";
+    var warn = new List<string>(); var seen = new HashSet<string>(); bool useScreens = s.Mode != "black" && s.Has("screens"), useSound = s.Has("sound"); var freshLights = new HashSet<string>();
     if (useScreens) Hw.EachScreen(d => { seen.Add(d.Id); int? v = d.Get(); SavedScreen old; s.Screens.TryGetValue(d.Id, out old);
       if (v == null) { if (old == null || !active) warn.Add("Screen " + d.Name + " does not answer brightness commands, so it is only covered in black."); return; }
       int? power = d.Power();
@@ -82,17 +88,20 @@ public class Engine {
       if (s.Mode != "dim" && !s.CanOff.ContainsKey(d.Id)) { bool? can = d.CanOff(); if (can != null) s.CanOff[d.Id] = can.Value; }
       bool off; s.CanOff.TryGetValue(d.Id, out off);
       s.Screens[d.Id] = new SavedScreen { Name = d.Name, Value = v.Value, Off = off && s.Mode != "dim" && power == 1 }; });
-    Hw.EachSound(d => { var v = d.Get(); if (v == null) { warn.Add("Sound device " + d.Name + " does not answer, so it is not muted."); return; }
+    if (useSound) Hw.EachSound(d => { var v = d.Get(); if (v == null) { warn.Add("Sound device " + d.Name + " does not answer, so it is not muted."); return; }
       if (!s.Sounds.ContainsKey(d.Id) || (!active && !v.Muted)) s.Sounds[d.Id] = new SavedSound { Name = d.Name, Muted = v.Muted, Volume = v.Volume }; });
+    if (s.Has("lights") || s.Has("keyboard") || s.Has("streamdeck")) Hw.EachLight(d => { if (!s.Has(d.Part) || active && s.Lights.ContainsKey(d.Id)) return; var v = d.Get(); if (v == null) { if (!active) warn.Add(d.Name + ": cannot tell how bright it is, so it stays as it is."); return; }
+      if (!s.Lights.ContainsKey(d.Id) || v != d.Dark) s.Lights[d.Id] = new SavedLight { Name = d.Name, Value = v }; freshLights.Add(d.Id); });
     // Some screens look unplugged to Windows when they are off, or wake up by themselves. Those are only dimmed from now on.
     if (active) foreach (var x in s.Screens.Where(x => x.Value.Off && !seen.Contains(x.Key)).ToList()) NeverOff(s, x.Key, "disappeared from Windows when turned off", warn);
     if (s.AnythingSaved) Hw.RestoreAtSignIn(true);
     Store.Save(s);
-    Hw.EachSound(d => { if (!s.Sounds.ContainsKey(d.Id)) return; var v = d.Get(); if (v == null || v.Muted) return; d.Set(new SavedSound { Muted = true, Volume = v.Volume }); v = d.Get(); if (v == null || !v.Muted) warn.Add("Could not mute " + d.Name + "."); });
+    if (useSound) Hw.EachSound(d => { if (!s.Sounds.ContainsKey(d.Id)) return; var v = d.Get(); if (v == null || v.Muted) return; d.Set(new SavedSound { Muted = true, Volume = v.Volume }); v = d.Get(); if (v == null || !v.Muted) warn.Add("Could not mute " + d.Name + "."); });
     if (useScreens) Hw.EachScreen(d => { SavedScreen x; if (!s.Screens.TryGetValue(d.Id, out x)) return;
       if (x.Off) { if (d.Power() != 1) return; if (!active && d.SetPower(4)) { Store.Log("turned off: " + d.Name); return; }
         NeverOff(s, d.Id, active ? "did not stay off" : "did not accept being turned off", warn); x.Off = false; }
       if (d.Get() != 0 && !d.Set(0)) warn.Add("Could not dim screen " + d.Name + ", so it is only covered in black."); });
+    if (freshLights.Count > 0) Hw.EachLight(d => { if (freshLights.Contains(d.Id) && !d.Set(d.Dark)) warn.Add("Could not turn off " + d.Name + "."); });
     Store.Save(s);
     foreach (var w in warn) Store.Log(w);
     return warn; }
@@ -107,11 +116,13 @@ public class Engine {
       // Screens first: the sound of a screen can be missing until it is awake.
       Hw.EachScreen(d => { SavedScreen want; if (!s.Screens.TryGetValue(d.Id, out want)) return; present.Add(d.Id); if (want.Off && d.Power() != 1) { d.SetPower(1); if (d.Power() != 1) return; } d.Set(want.Value); if (d.Get() == want.Value) { s.Screens.Remove(d.Id); Store.Log("brightness back: " + d.Name + ", " + want.Value); } });
       Hw.EachSound(d => { SavedSound want; if (!s.Sounds.TryGetValue(d.Id, out want)) return; present.Add(d.Id); d.Set(want); var v = d.Get(); if (v != null && v.Muted == want.Muted && Math.Abs(v.Volume - want.Volume) < 0.011) { s.Sounds.Remove(d.Id); Store.Log("sound back: " + d.Name + ", " + Math.Round(want.Volume * 100) + "%" + (want.Muted ? ", muted" : "")); } });
-      if (s.Screens.Keys.Concat(s.Sounds.Keys).All(k => !present.Contains(k)) && (!waking || i >= 8)) break; }   // what is left is not connected
+      if (s.Lights.Count > 0) Hw.EachLight(d => { SavedLight want; if (!s.Lights.TryGetValue(d.Id, out want)) return; present.Add(d.Id); if (d.Set(want.Value)) { s.Lights.Remove(d.Id); Store.Log("lights back: " + d.Name + ", " + want.Value); } });
+      if (s.Screens.Keys.Concat(s.Sounds.Keys).Concat(s.Lights.Keys).All(k => !present.Contains(k)) && (!waking || i >= 8)) break; }   // what is left is not connected
     Hw.RestoreAtSignIn(s.AnythingSaved);
     Store.Save(s);
     var left = s.Screens.Select(x => "Screen " + x.Value.Name + " is NOT back " + (x.Value.Off ? "on (press its power button if it stays dark), " : "") + "to brightness " + x.Value.Value + (present.Contains(x.Key) ? "" : " (not connected)"))
-      .Concat(s.Sounds.Select(x => "Sound of " + x.Value.Name + " is NOT back" + (present.Contains(x.Key) ? "" : " (not connected)"))).ToList();
+      .Concat(s.Sounds.Select(x => "Sound of " + x.Value.Name + " is NOT back" + (present.Contains(x.Key) ? "" : " (not connected)")))
+      .Concat(s.Lights.Select(x => x.Value.Name + ": light is NOT back to " + x.Value.Value + (present.Contains(x.Key) ? "" : " (not connected)"))).ToList();
     foreach (var l in left) Store.Log(l);
     return left; }
 

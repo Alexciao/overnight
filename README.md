@@ -2,7 +2,7 @@
 
 Lets a Windows PC work through the night behind dark, silent screens, and puts everything back afterwards.
 
-`overnight start` covers every screen in black, makes each one as dark as it can, and mutes the sound. Windows still thinks the screens are on, so apps that stop drawing when the screens sleep, such as Roblox Studio, carry on. Coding agents can use it too, and show what they are doing on the dark screens.
+`overnight start` covers every screen in black, makes each one as dark as it can, mutes the sound, and turns off the lights of the case, the keyboard and a Stream Deck where it can. Windows still thinks the screens are on, so apps that stop drawing when the screens sleep, such as Roblox Studio, carry on. Coding agents can use it too, and show what they are doing on the dark screens.
 
 ![Cards on a dark screen](docs/cards.png)
 
@@ -43,6 +43,35 @@ Each screen gets the first of these that works for it:
 3. **Black:** only the black cover.
 
 `start --dim` never turns a screen off. `start --black` only uses the cover. A screen that disappears from Windows or wakes by itself when turned off is only dimmed from then on. If a screen ever stays dark, press its power button.
+
+### Lights
+
+| Part | What it reaches | How |
+|---|---|---|
+| `lights` | Devices with Windows Dynamic Lighting | the Windows brightness setting for them |
+| `lights` | Alienware cases with the AW-ELC controller (USB `187C:0550`) | its dim command |
+| `keyboard` | Keyboards that work with VIA (QMK), over a cable | light effect off, then the old one again |
+| `streamdeck` | Elgato Stream Deck | brightness 0, then the value from the Elgato app |
+
+Nothing is written to the permanent memory of a device. `overnight status` lists what it found.
+
+- Tested on an Alienware Aurora R12, a Keychron K10 Max and a Stream Deck Neo. Dynamic Lighting follows Microsoft's documented standard but has not been tried on a real device yet.
+- The Alienware controller cannot say how dim it is, so it always goes back to full: your own colors and effects, not dimmed.
+- Mice and other devices that only have a maker's own protocol are left alone. Some of those protocols write to permanent memory, where a mistake can break the device.
+
+### Only some of it
+
+Every part can be left out or used alone: `cover`, `screens`, `sound`, `lights`, `keyboard`, `streamdeck`.
+
+```
+overnight start --no-sound                  everything, but keep the sound on
+overnight start --only sound                just mute
+overnight start --only screens              just dim, no cover
+overnight start --only lights,keyboard      just the lights
+overnight settings keyboard=off             leave the keyboard alone from now on
+```
+
+Without the cover you can keep using the PC: keys and the mouse do not end the mode, so use `overnight stop`. Screens are then only dimmed, never turned off, and cards do not show.
 
 ## Cards
 

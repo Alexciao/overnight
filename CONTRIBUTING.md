@@ -8,6 +8,7 @@ Bug reports and pull requests are welcome. For a screen that behaves oddly, incl
 |---|---|
 | `core.cs` | The rules: what is saved, who is still working, when everything goes back |
 | `hardware.cs` | Screens, sound, sign-in, shutdown, lock, and a pretend PC for the tests |
+| `lights.cs` | Lights of the case, keyboard and Stream Deck. Open standards first |
 | `program.cs` | `start`, `stop`, `status`, the cover, the shutdown warning |
 | `cards.cs` | Cards: storing, updating from files and commands, filling in templates |
 | `draw.cs` | Cards: drawing and placing them, in a separate process |
@@ -30,6 +31,7 @@ The compiler that comes with Windows knows C# up to version 5, so newer syntax d
 
 - Save first, then change. A second start never overwrites saved values.
 - A saved value is forgotten only when the device confirms it has it back.
+- Never write to the permanent memory of a device.
 - Restoring comes before everything. Nothing about cards may delay or break it.
 - `stop` is safe at any time: twice, after a crash, after a restart.
 - The mode costs next to nothing while nothing changes. Do not add work to the cover's timer.

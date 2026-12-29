@@ -64,6 +64,7 @@ public class RealHardware : IHardware {
       f(new SoundDevice { Id = id, Name = SoundName(id),
         Get = () => { float vol; bool m; return v != null && v.GetMasterVolumeLevelScalar(out vol) == 0 && v.GetMute(out m) == 0 ? new SavedSound { Volume = vol, Muted = m } : null; },
         Set = w => { if (v == null) return; float vol; if (v.GetMasterVolumeLevelScalar(out vol) == 0 && Math.Abs(vol - w.Volume) > 0.004) v.SetMasterVolumeLevelScalar(w.Volume, ref none); v.SetMute(w.Muted, ref none); } }); } }
+  public void EachLight(Action<LightDevice> f) { foreach (var d in Lights.All()) f(d); }
   static string SoundName(string id) { try { using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\" + id.Substring(id.LastIndexOf('{')) + @"\Properties")) return k.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") + " (" + k.GetValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6") + ")"; } catch { return id; } }
 
   // Windows itself forgets a "volatile" registry key at sign-out, shutdown or crash.
@@ -83,7 +84,8 @@ public static class Places {
 }
 public class FakeScreen { public string Name; public int Value; public bool Broken, Unplugged, CanOff, WakesItself, Vanishes, NoWake; public int Power = 1; }
 public class FakeSound { public string Name; public bool Muted; public float Volume; }
-public class FakePc { public string Session = "1"; public bool AtSignIn; public string Ended = ""; public Dictionary<string, FakeScreen> Screens; public Dictionary<string, FakeSound> Sounds; }
+public class FakeLight { public string Name, Part, Value; public bool Broken; }
+public class FakePc { public Dictionary<string, FakeLight> Lights = new Dictionary<string, FakeLight>(); public string Session = "1"; public bool AtSignIn; public string Ended = ""; public Dictionary<string, FakeScreen> Screens; public Dictionary<string, FakeSound> Sounds; }
 public class FakeHardware : IHardware {
   Store store; static JavaScriptSerializer json = new JavaScriptSerializer(); public FakeHardware(Store s) { store = s; }
   T Use<T>(Func<FakePc, T> f) { using (var l = store.WaitHold("fake.lock", 10000)) { var p = store.At("fake.json"); var pc = json.Deserialize<FakePc>(File.ReadAllText(p)); var r = f(pc); File.WriteAllText(p, json.Serialize(pc)); return r; } }
@@ -93,8 +95,10 @@ public class FakeHardware : IHardware {
         SetPower = v => Use(p => { var x = p.Screens[id]; if (x.Broken) return false; if (!(v == 1 && x.NoWake) && !(v != 1 && x.WakesItself)) x.Power = v; return true; }) }); } }
   public void EachSound(Action<SoundDevice> f) { foreach (var k in Use(p => p.Sounds.Select(s => new { s.Key, s.Value.Name }).ToList())) { var id = k.Key;
       f(new SoundDevice { Id = id, Name = k.Name, Get = () => Use(p => new SavedSound { Volume = p.Sounds[id].Volume, Muted = p.Sounds[id].Muted }), Set = v => Use(p => { p.Sounds[id].Volume = v.Volume; p.Sounds[id].Muted = v.Muted; return 0; }) }); } }
+  public void EachLight(Action<LightDevice> f) { foreach (var k in Use(p => p.Lights.Select(s => new { s.Key, s.Value.Name, s.Value.Part }).ToList())) { var id = k.Key;
+      f(new LightDevice { Id = id, Name = k.Name, Part = k.Part, Get = () => Use(p => p.Lights[id].Value), Set = v => Use(p => { if (p.Lights[id].Broken) return false; p.Lights[id].Value = v; return true; }) }); } }
   // "Ended" also notes whether everything was back at that moment.
-  int EndAs(string s) { return Use(p => { p.Ended += s + (p.Screens.Values.Any(x => x.Value == 0 || x.Power != 1) || p.Sounds.Values.All(x => x.Muted) ? "-TOO-EARLY" : "") + ";"; return 0; }); }
+  int EndAs(string s) { return Use(p => { p.Ended += s + (p.Screens.Values.Any(x => x.Value == 0 || x.Power != 1) || p.Sounds.Values.All(x => x.Muted) || p.Lights.Values.Any(x => x.Value == "0") ? "-TOO-EARLY" : "") + ";"; return 0; }); }
   public string Session() { return Use(p => p.Session); } public void RestoreAtSignIn(bool on) { Use(p => p.AtSignIn = on); }
   public void Shutdown() { EndAs("shutdown"); } public void Lock() { EndAs("lock"); }
 }

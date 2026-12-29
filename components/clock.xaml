@@ -1,0 +1,7 @@
+<!-- Time and date. Updates by itself.
+Fields: none
+Example: overnight show clock -->
+<StackPanel>
+  <TextBlock FontSize="56" FontWeight="Light" Text="{{time}}"/>
+  <TextBlock Style="{StaticResource Small}" Text="{{date}}"/>
+</StackPanel>

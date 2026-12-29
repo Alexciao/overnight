@@ -1,0 +1,15 @@
+<!-- A bar with a percentage: a render, a download, a usage limit.
+Fields: title, value, max (100 if not given), note, tone (good, warn, bad)
+Example: overnight show progress title="Trailer render" value=420 max=1000 note="about 40 minutes left" -->
+<StackPanel Width="560">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Right" Text="{{percent}}%"/>
+    <TextBlock Text="{{title}}" TextAlignment="Left" Margin="0,0,16,0"/>
+  </DockPanel>
+  <Grid Height="6" Margin="0,8,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="{{percent}}*"/><ColumnDefinition Width="{{rest}}*"/></Grid.ColumnDefinitions>
+    <Border Grid.ColumnSpan="2" CornerRadius="3" Background="{StaticResource Track}"/>
+    <Border CornerRadius="3" Background="{StaticResource Tone}"/>
+  </Grid>
+  <TextBlock Style="{StaticResource Small}" Text="{{note}}" TextAlignment="Left" Margin="0,8,0,0"/>
+</StackPanel>

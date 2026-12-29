@@ -1,0 +1,7 @@
+<!-- What you are doing right now.
+Fields: text, note
+Example: overnight show task text="Rendering the trailer" note="Scene 3 of 7" -->
+<StackPanel>
+  <TextBlock Style="{StaticResource Big}" Text="{{text}}"/>
+  <TextBlock Style="{StaticResource Small}" Text="{{note}}" Margin="0,4,0,0"/>
+</StackPanel>

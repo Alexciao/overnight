@@ -1,0 +1,10 @@
+<!-- Steps, with what is done. Marks: [x] done, [>] doing now, [ ] to do, [!] failed.
+Fields: title, items (separated by a vertical bar)
+Example: overnight show list title="Release" items="[x] Build|[>] Test|[ ] Upload" -->
+<StackPanel HorizontalAlignment="Center">
+  <TextBlock Style="{StaticResource Small}" Text="{{title}}" TextAlignment="Left" Margin="0,0,0,4"/>
+  {{#each items}}<DockPanel Margin="0,2">
+    <TextBlock Width="28" Text="{{mark}}" Foreground="{{itemColor}}" TextAlignment="Left"/>
+    <TextBlock Text="{{item}}" Foreground="{{itemColor}}" TextAlignment="Left"/>
+  </DockPanel>{{/each}}
+</StackPanel>

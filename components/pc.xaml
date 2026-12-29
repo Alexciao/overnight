@@ -1,0 +1,8 @@
+<!-- How busy this PC is. Updates by itself.
+Fields: none
+Example: overnight show pc -->
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+  <StackPanel Width="110"><TextBlock Style="{StaticResource Small}" Text="Processor"/><TextBlock Text="{{cpu|–}}"/></StackPanel>
+  <StackPanel Width="110"><TextBlock Style="{StaticResource Small}" Text="Memory"/><TextBlock Text="{{memory|–}}"/></StackPanel>
+  <StackPanel Width="110"><TextBlock Style="{StaticResource Small}" Text="Graphics"/><TextBlock Text="{{gpu|–}}"/></StackPanel>
+</StackPanel>

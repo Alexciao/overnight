@@ -1,0 +1,8 @@
+<!-- A picture file: a plot, a finished frame. Drawn again when the file changes.
+Fields: file, title, note
+Example: overnight show image file="E:\Work\frame.png" title="Last frame" -->
+<StackPanel>
+  <TextBlock Style="{StaticResource Small}" Text="{{title}}" Margin="0,0,0,6"/>
+  <Image Source="{{image}}" MaxHeight="420" Opacity="0.8" Stretch="Uniform"/>
+  <TextBlock Style="{StaticResource Small}" Text="{{note}}" Margin="0,6,0,0"/>
+</StackPanel>

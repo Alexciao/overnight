@@ -1,0 +1,7 @@
+<!-- The last lines of a log file, or lines you add yourself.
+Fields: title, text, lines (8 if not given, for file and run), add (adds one line)
+Example: overnight show log title="Build" lines=6 (with the option for a file: build.log) -->
+<StackPanel Width="720">
+  <TextBlock Style="{StaticResource Small}" Text="{{title}}" TextAlignment="Left" Margin="0,0,0,6"/>
+  <Border MaxHeight="260" ClipToBounds="True"><TextBlock Style="{StaticResource Mono}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Text="{{text}}"/></Border>
+</StackPanel>

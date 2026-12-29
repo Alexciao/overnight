@@ -1,0 +1,10 @@
+name: Something does not work
+description: A screen, the sound, a card or a command does something wrong
+body:
+  - type: textarea
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Screen model and connection, placeholder: "For example: Acer KG241Y S3, HDMI" }
+  - type: textarea
+    attributes: { label: Log, description: "The last lines of %LOCALAPPDATA%\\Overnight\\overnight.log. Card texts and file paths can be in there, so check it first." }

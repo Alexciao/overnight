@@ -155,8 +155,11 @@ static partial class Program {
     // Let go of the mouse and keyboard first: Windows makes every movement wait for this thread, which is busy below for a second or more.
     if (mouseHook != IntPtr.Zero) store.Log("mouse and keyboard released: " + (UnhookWindowsHookEx(mouseHook) & UnhookWindowsHookEx(keyHook)));
     foreach (var c in covers) c.Hide(); string then = null;
-    try { if (why != null) store.Locked(() => { var s = store.Load(); if (!s.On || s.Run != run) return 0; s.Holds.Remove("you");   /* your own start is over once you are back; agents still count */ if (why == "no one is working any more") { eng.DropDeadHolds(s); if (s.Holds.Count == 0) { then = s.Ending; s.Ending = null; } } eng.End(s, why); return 0; }); if (then != null) Finish(then); }
-    catch (Exception e) { store.Log("closing the cover: " + e); }
+    // Nobody else puts things back now, so one failure, such as a file that is blocked for a moment, must not be the end of it.
+    for (int n = 0; n < 10; n++) try {
+        if (why != null) store.Locked(() => { var s = store.Load(); if (!s.On && n > 0 && s.AnythingSaved) { eng.Restore(s, 6); return 0; } if (!s.On || s.Run != run) return 0; s.Holds.Remove("you");   /* your own start is over once you are back; agents still count */ if (why == "no one is working any more") { eng.DropDeadHolds(s); if (s.Holds.Count == 0) { then = s.Ending; s.Ending = null; } } eng.End(s, why); return 0; });
+        break; } catch (Exception e) { store.Log("closing the cover, will try again: " + e.Message); Thread.Sleep(1000); }
+    try { if (then != null) Finish(then); } catch (Exception e) { store.Log("after closing the cover: " + e); }
     if (coverLock != null) coverLock.Dispose(); Application.Exit(); }
 
   // Shows what the drawing process made. That process only runs while there is something to draw.

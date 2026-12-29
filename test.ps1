@@ -22,7 +22,7 @@ function Test-Cover { try { [IO.File]::Open("$d\cover.lock", 'OpenOrCreate', 'Re
 function Wait-For([scriptblock]$c) { for ($i = 0; $i -lt 100; $i++) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; $false }
 function Test-Dark { $p = Get-Pc; $p.Screens.A.Value -eq 0 -and $p.Screens.B.Value -eq 0 -and $p.Sounds.S.Muted -and $p.Sounds.H.Muted }
 function Test-Normal { $p = Get-Pc; $p.Screens.A.Value -eq 80 -and $p.Screens.B.Value -eq 35 -and -not $p.Sounds.S.Muted -and $p.Sounds.S.Volume -eq 0.4 -and $p.Sounds.H.Muted -and $p.Sounds.H.Volume -eq 0.15 }
-function Check($what, $ok) { if (-not $ok) { $script:bad++ }; "{0}  {1}{2}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what, $(if ($ok) { '' } else { "`n      code $code, said: $out`n      pc: $(Get-Content "$d\fake.json" -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 5 -Compress)" }) }
+function Check($what, $ok) { if (-not $ok) { $script:bad++ }; "{0}  {1}{2}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what, $(if ($ok) { '' } else { "`n      code $code, said: $out`n      pc: $(Get-Content "$d\fake.json" -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 5 -Compress)`n      log: $((Get-Content "$d\overnight.log" -Tail 12 -EA SilentlyContinue) -join "`n           ")" }) }
 
 if ($Part -eq 1) {
 New-Pc; on start --as a
@@ -65,6 +65,8 @@ on start --as c; on stop --as c; Start-Sleep 2; Check 'a shutdown wish from befo
 New-Pc; on start --as a; Stop-Process -Id (Get-CoverId) -Force; [void](Wait-For { -not (Test-Cover) }); Edit-Pc { $p.Session = '2' }; on start --as b
 Check 'power cut, then start before anything was put back: old values kept' ((Get-Saved).Screens.A.Value -eq 80 -and -not (Get-Saved).Holds.ContainsKey('a')); on stop --as b; Check '  and stop puts them back' (Test-Normal)
 
+New-Pc; on start --as a; $l = 'state.json', 'state.json.bak' | ForEach-Object { [IO.File]::Open("$d\$_", 'Open', 'ReadWrite', 'None') }; Set-Content "$d\touch" x; [void](Wait-For { -not (Test-Path "$d\touch") }); Start-Sleep 1; $l | ForEach-Object { $_.Dispose() }
+Check 'you come back while the saved values are blocked for a moment: still all back' ((Wait-For { Test-Normal }) -and (Wait-For { -not (Test-Cover) }))
 New-Pc; on start --as a; Set-Content "$d\state.json" '{"On":tr'; on stop
 Check 'damaged state file: the copy beside it is used' (Test-Normal)
 
@@ -104,7 +106,7 @@ New-Pc; on start --as dead --hours 0.0008; Check 'a dead agent runs out of time:
 New-Pc; on start --as dead --hours 0.0014; on start --as a; on stop --as a --shutdown; Check 'a dead agent does not hold back a shutdown forever' ((Test-Dark) -and (Wait-For { (Get-Pc).Ended -eq 'shutdown;' }))
 
 New-Pc; 1..6 | ForEach-Object { Start-Process $exe "start --as p$_ --dir `"$d`" --fake" -WindowStyle Hidden -PassThru } | Wait-Process
-Check 'six starts at the same moment: right values, six names' ((Get-Saved).Screens.A.Value -eq 80 -and (Get-Saved).Holds.Count -eq 6 -and (Test-Dark))
+Check 'six starts at the same moment: right values, six names' ((Wait-For { (Get-Saved).Holds.Count -eq 6 }) -and (Get-Saved).Screens.A.Value -eq 80 -and (Test-Dark))
 1..6 | ForEach-Object { Start-Process $exe "stop --as p$_ --dir `"$d`" --fake" -WindowStyle Hidden -PassThru } | Wait-Process; Check 'six stops at the same moment: all back' ((Test-Normal) -and -not (Test-Cover))
 
 New-Pc; $t = Get-Date; $out = cmd /c "$exe start --as cmd --dir $d --fake" | Out-String; $s1 = ((Get-Date) - $t).TotalSeconds; Check "cmd: returns at once ($([math]::Round($s1,1)) s) and the cover stays" ($s1 -lt 8 -and (Test-Cover))

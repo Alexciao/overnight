@@ -3,7 +3,7 @@
 param([int]$Part)
 $env:CLAUDE_CODE_SESSION_ID = $env:OVERNIGHT_AS = $null   # a person in a terminal, unless a test says otherwise
 if (-not $Part) {
-  $jobs = 1..10 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit 10 { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
+  $jobs = 1..10 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit ([math]::Min(10, [math]::Max(4, [Environment]::ProcessorCount))) { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
   $all = $jobs | Receive-Job -Wait; $all | Where-Object { $_ -notmatch '^exit ' }
   $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 10) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
   exit [int]($good -ne 10)
@@ -60,7 +60,7 @@ Check 'cover crashed, stop: all back' ($code -eq 0 -and (Test-Normal))
 
 New-Pc; on start --as a; on start --as b; on stop --as b --shutdown; Stop-Process -Id (Get-CoverId) -Force; [void](Wait-For { -not (Test-Cover) }); Edit-Pc { $p.Session = '2' }
 on _recover; Check 'power cut: the next sign-in puts all back, no shutdown' ((Test-Normal) -and -not (Get-Pc).AtSignIn -and (Get-Pc).Ended -eq '')
-on start --as c; on stop --as c; Start-Sleep 2; Check 'a shutdown wish from before the power cut is forgotten' ((Get-Pc).Ended -eq '' -and (Test-Normal))
+on start --as c; on stop --as c; Start-Sleep 6; Check 'a shutdown wish from before the power cut is forgotten' ((Get-Pc).Ended -eq '' -and (Test-Normal))
 
 New-Pc; on start --as a; Stop-Process -Id (Get-CoverId) -Force; [void](Wait-For { -not (Test-Cover) }); Edit-Pc { $p.Session = '2' }; on start --as b
 Check 'power cut, then start before anything was put back: old values kept' ((Get-Saved).Screens.A.Value -eq 80 -and -not (Get-Saved).Holds.ContainsKey('a')); on stop --as b; Check '  and stop puts them back' (Test-Normal)
@@ -92,13 +92,13 @@ New-OffPc @{ Vanishes = $true }; on start --as a; Check 'a screen that disappear
 New-OffPc @{ NoWake = $true }; on start --as a; on stop --as a; Check 'a screen that will not wake: said, and tried again later' ($code -eq 2 -and $out -match 'power button' -and (Get-Pc).AtSignIn -and (Get-Pc).Screens.A.Value -eq 80); Edit-Pc { $p.Screens.B.NoWake = $false }; on stop; Check '  and the next stop wakes it' ($code -eq 0 -and (Test-B 1 35))
 }
 if ($Part -eq 5) {
-New-Pc; on start --as a; on stop --as a --shutdown --dry-run; Start-Sleep 2
+New-Pc; on start --as a; on stop --as a --shutdown --dry-run; Start-Sleep 6
 Check 'dry run: all back, no shutdown' ((Test-Normal) -and $out -match 'would shut down' -and (Get-Pc).Ended -eq '')
 on start --as a; on stop --as a --lock; Check 'lock comes after all is back' ((Get-Pc).Ended -eq 'lock;')
 New-Pc; on start --as a; on stop --as a --shutdown; Check 'shutdown comes after all is back' ((Test-Normal) -and (Wait-For { (Get-Pc).Ended -eq 'shutdown;' }))
-New-Pc; on start --as a; on start --as b; on stop --as a --shutdown; Start-Sleep 2
+New-Pc; on start --as a; on start --as b; on stop --as a --shutdown; Start-Sleep 6
 Check 'shutdown waits while another agent works' ((Get-Pc).Ended -eq '' -and (Test-Dark)); on stop --as b; Check '  and comes when that one stops' (Wait-For { (Get-Pc).Ended -eq 'shutdown;' })
-New-Pc; on start --as a; on stop --as a --shutdown; on start --as b; Start-Sleep 3; Check 'work that starts during the warning holds the shutdown back' ((Get-Pc).Ended -eq '' -and (Test-Dark)); on stop; Check '  plain stop ends it for all, without shutdown' ((Test-Normal) -and (Get-Pc).Ended -eq '')
+New-Pc; on start --as a; on stop --as a --shutdown; on start --as b; Start-Sleep 6; Check 'work that starts during the warning holds the shutdown back' ((Get-Pc).Ended -eq '' -and (Test-Dark)); on stop; Check '  plain stop ends it for all, without shutdown' ((Test-Normal) -and (Get-Pc).Ended -eq '')
 
 }
 if ($Part -eq 4) {

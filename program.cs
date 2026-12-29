@@ -98,7 +98,7 @@ static partial class Program {
     if (then != null && dry) Console.WriteLine("Dry run: now it would " + (then == "lock" ? "lock the PC." : "shut down the PC after a 60-second warning."));
     else if (then != null) { Finish(then); Console.WriteLine(then == "lock" ? "The PC is locked." : "The PC shuts down in 60 seconds. A window on the screen can cancel it."); }
     return left.Count == 0 ? 0 : 2; }
-  static void Finish(string then) { store.Log("then: " + then); if (then == "lock") eng.Hw.Lock(); else Detach("_shutdown" + (fake ? " --seconds 1" : "")); }
+  static void Finish(string then) { store.Log("then: " + then); if (then == "lock") eng.Hw.Lock(); else Detach("_shutdown" + (fake ? " --seconds 4" : "")); }
   static bool WaitCoverGone() {
     using (var f = store.WaitHold("cover.lock", 10000)) if (f != null) return true;
     try { var p = Process.GetProcessById(int.Parse(File.ReadAllText(store.At("cover.ready")).Split(' ')[1])); if (p.ProcessName == "overnightw") p.Kill(); } catch { } return false; }

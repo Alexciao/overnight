@@ -1,6 +1,6 @@
 <!-- Bars side by side to compare amounts.
 Fields: title, items (label=number, separated by a vertical bar), tone (good, warn, bad)
-Example: overnight show bars title="Minutes per scene" items="Intro=12|Chase=31|End=8" -->
+Example: overnight show bars "Minutes per scene" "Intro=12|Chase=31|End=8" -->
 <StackPanel Width="560">
   <TextBlock Style="{StaticResource Small}" Text="{{title}}" TextAlignment="Left" Margin="0,0,0,6"/>
   {{#each items}}<DockPanel Margin="0,3">

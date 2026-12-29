@@ -1,6 +1,6 @@
 <!-- A bar with a percentage: a render, a download, a usage limit.
 Fields: title, value, max (100 if not given), note, tone (good, warn, bad)
-Example: overnight show progress title="Trailer render" value=420 max=1000 note="about 40 minutes left" -->
+Example: overnight show progress "Trailer render" 420 max=1000 note="about 40 minutes left" -->
 <StackPanel Width="560">
   <DockPanel>
     <TextBlock DockPanel.Dock="Right" Text="{{percent}}%"/>

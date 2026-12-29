@@ -1,47 +1,53 @@
 # Cards
 
-All commands take `--for ${CLAUDE_SESSION_ID}`, left out below. `overnight components` lists every component with its fields. `overnight help cards` lists every option.
+`overnight cards` lists every kind, `overnight help KIND` its fields, `overnight help show` every option.
 
-## Pick the component
+## Pick the kind
 
-- what you are doing: `show task "Rendering" note="Scene 3 of 7"`
-- how far something is, or how much of a limit is used: `show progress title="Render" value=420 max=1000 note="about 40 minutes left"`
-- one number: `show stat title="Tests passed" value=55 unit="of 55" tone=good`
-- a number over time: `show chart title="Loss" value=0.42`, then `set chart value=0.40`; or all at once with `values="9 7 5"`
-- amounts side by side: `show bars title="Minutes per scene" items="Intro=12|Chase=31"`
-- steps: `show list items="[x] Build|[>] Test|[ ] Upload|[!] Failed"`
-- output of a program: `show log title="Build" --file build.log`
-- lines of your own: `show log --id notes add="Scene 3 done"`, then `set notes add="..."`
-- a plot or a finished frame: `show image file="E:\work\plot.png"`, only if it is dark or the user asked for it (it is shown at half brightness; `opacity=1` is full)
-- other: `show text`, `show clock`, `show pc`
+- what you are doing: `overnight show task "Rendering" note="Scene 3 of 7"`
+- how far something is, or how much of a limit is used: `overnight show progress "Render" 420 max=1000 note="about 40 minutes left"`
+- one number: `overnight show stat "Tests passed" 55 unit="of 55" tone=good`
+- a number over time: `overnight show chart "Loss" 0.42`, then `overnight show chart 0.40`
+- amounts side by side: `overnight show bars "Minutes per scene" "Intro=12|Chase=31"`
+- steps: `overnight show list "Release" "[x] Build|[>] Test|[ ] Upload|[!] Failed"`
+- what a program prints: `overnight show log "Build" --file build.log`
+- your own lines: `overnight show log add="Scene 3 done"`
+- a plot or a finished frame, only if it is dark: `overnight show image plot.png`
 
-`show` makes a card or replaces it. `set ID field=value` changes only those fields. `hide ID` removes it. `tone=good`, `warn` or `bad` changes the colour. A card's id is the component's name unless you give `--id`.
+Others: `text`, `clock`, `pc`. `tone=good`, `warn` or `bad` changes the colour.
 
-Usage limits: show one only if you can read the real number.
+Showing a card that is there changes only the fields you give. `--id NAME` makes a second one of the same kind; use that name from then on. `overnight hide NAME` takes one away. Your cards also go away when you stop.
+
+Show a usage limit only if you can read the real number.
 
 ## Cards that update themselves
 
-Use these for anything that keeps changing. They cost you no turns, and they go on while you wait.
+For anything that keeps changing. They cost you no turns and go on while you wait.
 
 ```
-overnight show progress title="Render" --file render.log --match "(\d+)%"
-overnight show stat --run "python status.py" --every 60
+overnight show progress "Render" --file render.log --match "(\d+)%"
+overnight show stat "Queue" --run "python status.py" --every 60
 ```
 
-- `--file` reads the end of a file, `--run` runs a command as in `cmd`, in the folder you are in now.
 - `--match` takes the last match. `(...)` is the value, `(?<note>...)` fills the field `note`.
-- A command that prints JSON such as `{"value": 42, "note": "ok"}` fills several fields. For anything complicated, write a small script that does this.
-- The command must be quick, safe to repeat, and change nothing. Choose `--every` as slow as is still useful.
+- `--run` runs as in `cmd`, in the folder you are in now. JSON such as `{"value": 42, "note": "ok"}` fills several fields; for anything complicated, write a small script that prints that.
+- The command must be quick, safe to repeat, and change nothing. Make `--every` as slow as is still useful.
 
-## Place
+## Place and size
 
-`--at bottom` is the default. Others: `top`, `center`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`, or a point such as `30%,70%`. `--screen` takes `primary`, `1`, `2` or `all`. Cards in the same place are stacked. Stay with the default unless the user asks for something else. `--scale 1.5` makes one card larger. If the user wants all text larger or smaller from now on, run `overnight settings scale=2.5` (2 is the default). Cards are wide, so on a small screen use `center`, `top` and `bottom` rather than two corners; `overnight preview` says if cards overlap.
+Automatic: as large as possible, never overlapping, on a screen that is lit. Only when the user wants something else:
 
-A screen that is turned off shows nothing; the output tells you. Do not restart the mode for that.
+- `--at top-left` asks for a place. The card still moves if that makes the cards clearly larger.
+- `--size 1.5` makes a card larger than the others.
+- `--pin` keeps exactly that place and size, and the other cards go around it. Two pinned cards can overlap; the answer says so.
+- `--screen 2`, or `all`.
+- For good, all cards: `overnight settings size=1.5` (2 is the default).
 
-## Your own design
+A note says so if a card has no room or its screen is off. Do not restart overnight for that.
 
-Only if no component fits. Write a `.xaml` file with the inside of the card, then show it like a component:
+## Your own kind
+
+Only if none fits. Write a `.xaml` file with the inside of the card:
 
 ```xml
 <!-- Two teams and the score. Fields: a, b, score -->
@@ -51,9 +57,4 @@ Only if no component fits. Write a `.xaml` file with the inside of the card, the
 </StackPanel>
 ```
 
-```
-overnight preview score.xaml a=Red b=Blue score="2 - 1"
-overnight show score.xaml a=Red b=Blue score="2 - 1"
-```
-
-`preview` prints the path of a picture. Look at it before you show your own design, and check that it is dark: the covers do not appear in screenshots. The rules for templates are in `components\README.md` next to the program.
+Run `overnight preview score.xaml a=Red b=Blue score="2 - 1"` and look at the picture it names: is it dark, and does it look right? Screenshots do not show the cards. Then use `show` instead of `preview`. The template rules are in `components\README.md` next to the program.

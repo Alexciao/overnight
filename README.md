@@ -26,9 +26,10 @@ overnight stop
 overnight stop --lock
 overnight stop --shutdown
 overnight status
+overnight help
 ```
 
-It works the same from PowerShell, cmd and Git Bash, and you can close the terminal afterwards. In Claude Code, `/overnight`, `/overnight lock` or `/overnight shutdown` runs the mode while the agent works and ends it when the work is fully done.
+It works the same from PowerShell, cmd and Git Bash, and you can close the terminal afterwards. In Claude Code, type `/overnight`, `/overnight lock` or `/overnight shutdown`, or just say "run this overnight": the PC stays dark while the agent works and comes back when the work is fully done.
 
 - **Coming back early:** a key, a click or a clear mouse movement puts everything back, sound included. The first 3 seconds do not count.
 - **Shutdown:** a window with a Cancel button shows for 60 seconds. Apps are not forced to close, so one with unsaved work can hold the shutdown back.
@@ -42,7 +43,7 @@ Each screen gets the first of these that works for it:
 2. **Dim:** brightness 0.
 3. **Black:** only the black cover.
 
-`start --dim` never turns a screen off. `start --black` only uses the cover. A screen that disappears from Windows or wakes by itself when turned off is only dimmed from then on. If a screen ever stays dark, press its power button.
+`start --dim` never turns a screen off. `start --keep screens` only uses the cover. A screen that disappears from Windows or wakes by itself when turned off is only dimmed from then on. If a screen ever stays dark, press its power button.
 
 ### Lights
 
@@ -64,37 +65,38 @@ Nothing is written to the permanent memory of a device. `overnight status` lists
 Every part can be left out or used alone: `cover`, `screens`, `sound`, `lights`, `keyboard`, `streamdeck`.
 
 ```
-overnight start --no-sound                  everything, but keep the sound on
+overnight start --keep sound                everything, but leave the sound on
 overnight start --only sound                just mute
 overnight start --only screens              just dim, no cover
 overnight start --only lights,keyboard      just the lights
-overnight settings keyboard=off             leave the keyboard alone from now on
+overnight settings keep=keyboard            leave the keyboard alone from now on
 ```
 
 Without the cover you can keep using the PC: keys and the mouse do not end the mode, so use `overnight stop`. Screens are then only dimmed, never turned off, and cards do not show.
 
 ## Cards
 
-While the mode is on, you can show things on any screen that is not turned off:
+While it is dark, you can show things on any screen that is not turned off:
 
 ```
+overnight show clock
 overnight show task "Rendering the trailer" note="Scene 3 of 7"
-overnight show progress title="Render" --file render.log --match "(\d+)%"
-overnight set task note="Scene 4 of 7"
+overnight show task note="Scene 4 of 7"
+overnight show progress "Render" --file render.log --match "(\d+)%"
 overnight hide task
 ```
 
-There are cards for tasks, progress, numbers, graphs, bars, steps, logs, pictures, text, the time and the load of the PC. They can follow a file or a command by themselves, and sit anywhere on any screen. `overnight components` lists them, `overnight help cards` explains the options, and `overnight preview` makes a picture of how it will look. You can also [design your own](components/README.md).
+`show` makes a card, or changes the one that is there. There are cards for tasks, progress, numbers, graphs, bars, steps, logs, pictures, text, the time and the load of the PC, and they can follow a file or a command by themselves. `overnight cards` lists them, `overnight help show` explains the options, and `overnight preview` makes a picture of how it will look. You can also [design your own](components/README.md).
 
-The text is large enough to read from a bed. `overnight settings scale=1.5` makes all cards smaller for good, `scale=3` larger, and `--scale` changes a single card. Pictures are shown at half brightness; `opacity=1` shows them in full.
+**Place and size are automatic.** Cards are as large as possible and never overlap; when more come, they move and shrink to make room. `--at top-left` asks for a place and `--size 1.5` makes one larger than the others. `--pin` keeps a card exactly where and as large as you say, and the rest goes around it. `overnight settings size=1.5` limits how large they all get (2 is the default, 1 can be read from a bed). Pictures are shown at half brightness; `opacity=1` shows them in full.
 
 `--run` runs the command you give it, again and again, with your rights. Only use commands you trust.
 
 ## Several agents at once
 
-Each one starts and stops with its own name: `start --for NAME`, `stop --for NAME`. The mode ends when the last name stops. A lock or shutdown asked for by one waits for the others too. A name counts for 10 hours at most (`--hours N`, up to 48) and never after a restart, so a dead agent cannot hold it forever. Its cards go away with it.
+Each one starts and stops with its own name: `start --as NAME`, `stop --as NAME`. In Claude Code the session is the name, so nothing needs to be typed. It stays dark until the last name stops, and a lock or shutdown asked for by one waits for the others too. A name counts for 10 hours at most (`--hours N`, up to 48) and never after a restart, so a dead agent cannot hold it forever. Its cards go away with it.
 
-`stop` without a name ends it for everyone. That one is meant for you.
+`stop` in your own terminal ends it for everyone. An agent needs `stop --all` for that.
 
 ## What it costs
 

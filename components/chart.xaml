@@ -1,6 +1,6 @@
 <!-- A line graph. Each new value adds a point (the last 240 stay), or give all points at once with values.
 Fields: title, value, values (numbers with spaces between), unit, note, tone (good, warn, bad)
-Example: overnight show chart title="Loss" value=0.42 -->
+Example: overnight show chart "Loss" 0.42 -->
 <StackPanel Width="560">
   <DockPanel>
     <TextBlock DockPanel.Dock="Right" Text="{{value}}{{#if unit}} {{unit}}{{/if}}"/>

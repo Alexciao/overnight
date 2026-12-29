@@ -1,6 +1,6 @@
 <!-- One number with a label.
 Fields: title, value, unit, note, tone (good, warn, bad)
-Example: overnight show stat title="Tests passed" value=55 unit="of 55" tone=good -->
+Example: overnight show stat "Tests passed" 55 unit="of 55" tone=good -->
 <StackPanel>
   <TextBlock Style="{StaticResource Small}" Text="{{title}}"/>
   <TextBlock><Run FontSize="44" Foreground="{{toneColor}}" Text="{{value|–}}"/><Run Foreground="{StaticResource Quiet}" Text=" {{unit}}"/></TextBlock>

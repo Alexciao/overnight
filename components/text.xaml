@@ -1,6 +1,6 @@
 <!-- A title and any text.
 Fields: title, text
-Example: overnight show text title="For the morning" text="The report is in E:\Work\report.md" -->
+Example: overnight show text title="For the morning" "The report is in E:\Work\report.md" -->
 <StackPanel>
   <TextBlock Style="{StaticResource Small}" Text="{{title}}" Margin="0,0,0,4"/>
   <TextBlock Text="{{text}}"/>

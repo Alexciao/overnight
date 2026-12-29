@@ -2,12 +2,12 @@
 
 Every `.xaml` file in this folder is a component. `task.xaml` is what `overnight show task` uses. To add one, put a file here, or give its path: `overnight show E:\my\ring.xaml value=42`. Try it without the dark screens with `overnight preview`.
 
-A file holds the inside of a card, in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/). You do not need `xmlns` lines or a background. Start it with a comment that says what it is, its fields and an example; `overnight components` prints that.
+A file holds the inside of a card, in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/). You do not need `xmlns` lines or a background. Start it with a comment that says what it is, its fields and an example; `overnight help NAME` prints that, and `overnight cards` its first sentence.
 
 ```xml
 <!-- A ring that gets thicker.
 Fields: title, value
-Example: overnight show ring title="Load" value=6 -->
+Example: overnight show ring "Load" 6 -->
 <StackPanel>
   <Ellipse Width="80" Height="80" Stroke="{StaticResource Tone}" StrokeThickness="{{value|1}}"/>
   <TextBlock Style="{StaticResource Small}" Text="{{title}}"/>
@@ -36,6 +36,7 @@ These are made for you:
 
 - Text styles: none (normal), `Big`, `Small`, `Mono`.
 - Brushes: `Text`, `Quiet`, `Track` (dark line), `Tone`.
-- Sizes are multiplied by `overnight settings scale` (2 at first), by the card's own `--scale`, and by the height of the screen. With scale 1, one unit is a pixel on a 1080p screen.
+- Sizes are relative. The layout enlarges the whole card as far as there is room, so a small card with little text gets large. Normal text is 20.
+- Text wraps at a width of 760, or 540 if that makes everything larger. Give a card a fixed `Width` only if it needs one, for example for a bar.
 - The colours are soft because someone may sleep in the room. Avoid pure white, large bright areas and light backgrounds.
 - A card is a still picture that is drawn again when its values change. Animations do not play.

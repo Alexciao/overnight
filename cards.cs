@@ -5,8 +5,7 @@ using System; using System.Collections; using System.Collections.Generic; using 
 using System.Security.Cryptography; using System.Text; using System.Text.RegularExpressions; using System.Threading; using System.Web.Script.Serialization;
 
 public class Card {
-  public string Owner, Id, Component, Template, At = "auto", Screen = "auto";
-  public double Width, Scale = 1; public int Order; public bool Pin;   // Pin: exactly this place and size, never changed by the layout
+  public string Owner, Id, Component, Template, Screen = "auto";
   public Dictionary<string, string> Fields = new Dictionary<string, string>();
   public List<double> History = new List<double>();          // every number "value" has had, for charts
   public string File, Match, Run, Dir; public double Every;   // where a live card gets its values
@@ -34,7 +33,7 @@ public class CardStore {
   public List<Card> All() {
     var r = new List<Card>(); if (!Directory.Exists(Dir)) return r;
     foreach (var f in Directory.GetFiles(Dir, "*.json")) try { var c = json.Deserialize<Card>(ReadText(f)); if (c != null && c.Template != null) r.Add(c); } catch (Exception) { }
-    return r.OrderBy(c => c.Order).ThenBy(c => c.Created).ToList(); }
+    return r.OrderBy(c => c.Created).ToList(); }
   public Card Get(string owner, string id) { return All().FirstOrDefault(c => c.Owner == owner && c.Id == id); }
   public void Save(Card c) { Directory.CreateDirectory(Dir); WriteText(PathOf(c.Key), json.Serialize(c)); }
   public void Remove(Card c) { try { File.Delete(PathOf(c.Key)); } catch (IOException) { } }
@@ -66,7 +65,9 @@ public static class Source {
     if (c.Match != null) { var m = Regex.Matches(text, c.Match, RegexOptions.Multiline); if (m.Count == 0) throw new Exception("nothing matches \"" + c.Match + "\" yet"); var last = m[m.Count - 1];
       // (?<name>...) fills the field "name"; a plain (...) fills the main one.
       var rx = new Regex(c.Match); foreach (var g in rx.GetGroupNames()) { int no; if (!int.TryParse(g, out no) && last.Groups[g].Success) r[g] = last.Groups[g].Value; }
-      if (r.Count == 0) r[main] = last.Groups.Count > 1 ? last.Groups[1].Value : last.Value; return r; }
+      bool plain = rx.GetGroupNames().Contains("1"); Func<Match, string> value = x => plain ? x.Groups["1"].Value : r.ContainsKey(main) ? x.Groups[main].Value : x.Value; if (plain || r.Count == 0) r[main] = value(last);
+      if (c.File != null && c.Uses("points") && r.ContainsKey(main)) { r.Remove(main); r["values"] = string.Join(" ", m.Cast<Match>().Skip(Math.Max(0, m.Count - 240)).Select(value)); }   // a chart shows what the file already holds
+      return r; }
     if (c.Run != null && text.TrimStart().StartsWith("{")) try { foreach (var x in new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text)) { var list = x.Value as IEnumerable; r[x.Key] = x.Value == null ? "" : x.Value is string || list == null ? Convert.ToString(x.Value, CultureInfo.InvariantCulture) : string.Join("\n", list.Cast<object>()); } return r; } catch (ArgumentException) { }
     if (main == "text") { int n = 8; string l; if (c.Fields.TryGetValue("lines", out l)) int.TryParse(l, out n); var all = text.Split('\n').Where(x => x.Trim() != "").ToList(); text = string.Join("\n", all.Skip(Math.Max(0, all.Count - Math.Max(1, n)))); }
     else text = text.Split('\n').Last().Trim();
@@ -105,9 +106,9 @@ public static class Fill {
       Directory.CreateDirectory(pictures); var copy = Path.Combine(pictures, "pic_" + (p.ToLowerInvariant() + File.GetLastWriteTimeUtc(p).Ticks).GetHashCode().ToString("x8") + Path.GetExtension(p)); if (!File.Exists(copy)) { File.Copy(p, copy); File.SetLastWriteTimeUtc(copy, DateTime.UtcNow); } v["image"] = copy; }
     var t = Regex.Replace(c.Template, @"<!--.*?-->", "", RegexOptions.Singleline);
     t = Regex.Replace(t, @"\{\{#each\s+(\w+)\}\}(.*?)\{\{/each\}\}", m => { string list; if (!v.TryGetValue(m.Groups[1].Value, out list) || list.Trim() == "") return "";
-      double top = list.Split('\n', '|').Select(x => { double q; var k = Amount.Match(x); return k.Success && Number(k.Groups[2].Value, out q) ? Math.Abs(q) : 0; }).Max(); if (top == 0) top = 1;
+      double top = list.Split('\n', '|').Select(x => { double q; var k = Amount.Match(x); return k.Success && Number(k.Groups[2].Value, out q) ? Math.Abs(q) : 0; }).Max(); if (c.Fields.TryGetValue("max", out s) && Number(s, out max) && max > 0) top = max; if (top == 0) top = 1;
       return string.Concat(list.Split('\n', '|').Select(x => x.Trim()).Where(x => x != "").Select(x => { var w = new Dictionary<string, string>(v); var k = Regex.Match(x, @"^\[(.)\]\s*(.*)$"); string b = k.Success ? k.Groups[1].Value.ToLowerInvariant() : "";
-        var a = Amount.Match(x); double z; if (a.Success && Number(a.Groups[2].Value, out z)) { double share = Math.Abs(z) / top * 100; w["label"] = a.Groups[1].Value; w["number"] = a.Groups[2].Value + (a.Groups[3].Value == "" || a.Groups[3].Value == "%" ? "" : " ") + a.Groups[3].Value; w["share"] = N(share); w["shareRest"] = N(100 - share); } else { w["label"] = x; w["share"] = "0"; w["shareRest"] = "100"; }
+        var a = Amount.Match(x); double z; if (a.Success && Number(a.Groups[2].Value, out z)) { double share = Math.Min(100, Math.Abs(z) / top * 100); w["label"] = a.Groups[1].Value; w["number"] = a.Groups[2].Value + (a.Groups[3].Value == "" || a.Groups[3].Value.StartsWith("%") ? "" : " ") + a.Groups[3].Value; w["share"] = N(share); w["shareRest"] = N(100 - share); } else { w["label"] = x; w["share"] = "0"; w["shareRest"] = "100"; }
         w["item"] = k.Success ? k.Groups[2].Value : x; w["mark"] = b == "x" ? "\u2713" : b == ">" ? "\u25B8" : b == "!" ? "!" : b == " " ? "\u25CB" : "\u2022"; w["itemColor"] = b == "x" ? "#7A7A7A" : b == ">" ? "#D8D8D8" : b == "!" ? "#D07A72" : "#A0A0A0"; return Blanks(m.Groups[2].Value, w); })); }, RegexOptions.Singleline);
     return Blanks(t, v); }
   static string Blanks(string t, Dictionary<string, string> v) {

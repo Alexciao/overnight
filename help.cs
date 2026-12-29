@@ -3,14 +3,14 @@ using System; using System.Collections.Generic; using System.Globalization; usin
 
 static partial class Program {
   // Every command with the options it takes. "=" means the option needs a value.
-  static readonly string[] CardLooks = { "--at=", "--screen=", "--size=", "--width=", "--order=", "--pin", "--id=", "--file=", "--run=", "--match=", "--every=" };
+  static readonly string[] CardOptions = { "--screen=", "--id=", "--file=", "--run=", "--match=", "--every=" };
   static readonly Dictionary<string, string[]> Commands = new Dictionary<string, string[]> {
     { "start", new[] { "--only=", "--keep=", "--dim", "--hours=", "--as=" } },
     { "stop", new[] { "--lock", "--shutdown", "--dry-run", "--as=", "--all" } },
     { "status", new string[0] },
-    { "show", CardLooks.Concat(new[] { "--as=" }).ToArray() },
+    { "show", CardOptions.Concat(new[] { "--as=" }).ToArray() },
     { "hide", new[] { "--all", "--as=" } },
-    { "preview", CardLooks.Concat(new[] { "--out=" }).ToArray() },
+    { "preview", CardOptions.Concat(new[] { "--out=" }).ToArray() },
     { "cards", new string[0] }, { "settings", new string[0] }, { "help", new string[0] },
     { "_cover", new[] { "--night=" } }, { "_panel", new[] { "--night=" } }, { "_recover", new string[0] }, { "_shutdown", new[] { "--seconds=", "--dry-run" } } };
   static readonly string[] TakesWords = { "show", "hide", "preview", "settings", "help" };
@@ -93,19 +93,12 @@ What it says: field=value. Text without a name is the title or text, a bare numb
 is the value. An empty field=  clears it.
 
 Place and size are automatic: cards are as large as possible and never on top of
-each other. You can ask for more:
-  --at PLACE     top, bottom, center, left, right, top-left, top-right, bottom-left,
-                 bottom-right or a point like 30%,70%. Kept unless moving the cards
-                 makes them clearly larger. ""auto"" gives the choice back.
-  --size N       compared to the other cards: 1.5 is half as large again
-  --pin          exactly this place and size; the other cards go around it
-  --screen N     1 (the main one), 2, ... or all
-  --order N      low numbers come first
-  --width N      width before enlarging; normal cards are 200 to 760 wide
+each other. Fewer cards are larger. On another screen: --screen 2, or --screen all.
 
 Cards that keep themselves up to date
   --file FILE    follow the end of a file
-  --run COMMAND  run this again and again and show what it prints; JSON fills several fields
+  --run COMMAND  run this again and again, as in cmd, and show what it prints;
+                 JSON fills several fields
   --match REGEX  take only the last match; (...) is the value, (?<note>...) fills a field
   --every N      seconds in between (5 for a file, 15 for a command, at least 2)
 
@@ -114,12 +107,11 @@ Cards that keep themselves up to date
   --id NAME      a second card of the same kind; then use that name to change or hide it
   --as NAME      whose card it is; see: overnight help agents
 
-To see how it looks without dark screens: overnight preview task ""Hello""
-To make your own kind of card, give a .xaml file; see components\README.md." },
+To see how it looks without dark screens: overnight preview task ""Hello""" },
 { "hide", @"overnight hide - take cards away
 
   overnight hide task                one card, or several names
-  overnight hide --all               all of yours
+  overnight hide --all               all of yours; in your own terminal, everyone's
   --as NAME      whose cards; see: overnight help agents" },
 { "preview", @"overnight preview - make a picture of how the cards look
 
@@ -155,17 +147,13 @@ A name counts for 10 hours (--hours N, at most 48) and never after a restart, so
 agent that died cannot keep the PC dark. Its cards go away with it." } };
 
   static int ShowHelp(string topic) {
-    topic = topic.ToLowerInvariant(); string old; if (OldCommands.TryGetValue(topic, out old)) topic = old; if (topic == "screens" || topic == "parts") topic = "start"; if (topic == "agent" || topic == "names") topic = "agents";
+    topic = topic.ToLowerInvariant(); if (topic == "screens" || topic == "parts") topic = "start"; if (topic == "agent" || topic == "names") topic = "agents";
     string t; if (Topics.TryGetValue(topic, out t)) { Console.WriteLine(t); return 0; }
-    if (ComponentNames().Contains(topic)) { Console.WriteLine(topic + "\n  " + About(topic).Replace("\n", "\n  ") + "\n\nPlace, size and cards that update themselves: overnight help show"); return 0; }
+    if (ComponentNames().Contains(topic)) { Console.WriteLine(topic + "\n  " + About(topic).Replace("\n", "\n  ") + "\n\nMore screens, and cards that update themselves: overnight help show"); return 0; }
     return Usage("there is no help about \"" + topic + "\"." + Guess(topic, Topics.Keys.Concat(ComponentNames())), ""); }
 
   // One line about the mistake and where to read more, not the whole manual.
   static int Usage(string why, string verb) { Console.Error.WriteLine("Error: " + why + "\nMore: overnight help" + (verb == "" ? "" : " " + verb)); return 1; }
-
-  // Spellings from before; other agents may still use them.
-  static readonly Dictionary<string, string> OldCommands = new Dictionary<string, string> { { "set", "show" }, { "components", "cards" }, { "--help", "help" }, { "-h", "help" }, { "/?", "help" } };
-  static readonly Dictionary<string, string> OldOptions = new Dictionary<string, string> { { "--for", "--as" }, { "--scale", "--size" } };
 
   static string Guess(string word, IEnumerable<string> known) { var best = known.Where(k => k != "" && !k.StartsWith("_")).Select(k => new { k, d = Distance(word, k) }).OrderBy(x => x.d).FirstOrDefault(); return best != null && best.d <= Math.Max(1, word.Trim('-').Length / 3) ? " Did you mean " + best.k + "?" : ""; }
   static int Distance(string a, string b) { var d = Enumerable.Range(0, b.Length + 1).ToArray(); for (int i = 1; i <= a.Length; i++) { int last = d[0]; d[0] = i; for (int j = 1; j <= b.Length; j++) { int up = d[j]; d[j] = Math.Min(Math.Min(d[j], d[j - 1]) + 1, last + (a[i - 1] == b[j - 1] ? 0 : 1)); last = up; } } return d[b.Length]; }
@@ -174,17 +162,14 @@ agent that died cannot keep the PC dark. Its cards go away with it." } };
   static string Read(string verb, string[] a, Dictionary<string, string> o, List<string> words) {
     var allowed = Commands[verb].Concat(new[] { "--fake", "--dir=" }).ToArray();
     for (int i = 1; i < a.Length; i++) {
-      if (!a[i].StartsWith("--")) { if (verb == "stop" && (a[i] == "lock" || a[i] == "shutdown")) { o["--" + a[i]] = ""; continue; } if (TakesWords.Contains(verb)) { words.Add(a[i]); continue; }
+      if (!a[i].StartsWith("--")) { if (TakesWords.Contains(verb)) { words.Add(a[i]); continue; }
         return "\"" + a[i] + "\" does not belong to " + verb + "." + (verb == "start" && Engine.Parts.Contains(a[i].ToLowerInvariant()) ? " Did you mean --only " + a[i] + " or --keep " + a[i] + "?" : verb == "start" || verb == "stop" ? Guess("--" + a[i], allowed.Select(x => x.TrimEnd('='))) : ""); }
-      string k = a[i], v = null, now; int eq = k.IndexOf('='); if (eq > 0) { v = k.Substring(eq + 1); k = k.Substring(0, eq); } k = k.ToLowerInvariant();
-      if (OldOptions.TryGetValue(k, out now)) k = now;
-      if (verb == "start" && (k == "--black" || k.StartsWith("--no-"))) { v = k == "--black" ? "screens" : k.Substring(5); if (o.ContainsKey("--keep")) v = o["--keep"] + "," + v; o["--keep"] = v; continue; }
+      string k = a[i], v = null; int eq = k.IndexOf('='); if (eq > 0) { v = k.Substring(eq + 1); k = k.Substring(0, eq); } k = k.ToLowerInvariant();
       if (allowed.Contains(k)) { if (v != null) return k + " takes no value"; o[k] = ""; continue; }
       if (!allowed.Contains(k + "=")) { var other = Commands.Where(c => !c.Key.StartsWith("_") && c.Value.Any(x => x.TrimEnd('=') == k)).Select(c => c.Key).ToList(); return k + " does not belong to " + verb + (other.Count > 0 ? "; it is for " + string.Join(" and ", other) + "." : "." + Guess(k, allowed.Where(x => x != "--fake" && x != "--dir=").Select(x => x.TrimEnd('=')))); }
       if (v == null) { if (i + 1 >= a.Length || a[i + 1].StartsWith("--")) return k + " needs a value"; v = a[++i]; }
       // PowerShell takes a,b apart into two words.
       if (k == "--only" || k == "--keep") while (i + 1 < a.Length && Engine.Parts.Contains(a[i + 1].Trim(',').ToLowerInvariant())) v += "," + a[++i];
-      if (k == "--at" && v.EndsWith("%") && !v.Contains(",") && i + 1 < a.Length && a[i + 1].EndsWith("%")) v += "," + a[++i];
       if (v.Trim() == "") return k + " needs a value"; o[k] = v.Trim(); }
     return null; }
 

@@ -4,6 +4,6 @@ Fields: file, title, note, opacity (0.5 if not given, 1 is full)
 Example: overnight show image "E:\Work\frame.png" title="Last frame" -->
 <StackPanel>
   <TextBlock Style="{StaticResource Small}" Text="{{title}}" Margin="0,0,0,6"/>
-  <Image Source="{{image}}" MaxHeight="420" Opacity="{{opacity|0.5}}" Stretch="Uniform"/>
+  <Image Source="{{image}}" MaxHeight="260" Opacity="{{opacity|0.5}}" Stretch="Uniform"/>
   <TextBlock Style="{StaticResource Small}" Text="{{note}}" Margin="0,6,0,0"/>
 </StackPanel>

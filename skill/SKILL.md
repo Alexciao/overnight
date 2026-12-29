@@ -44,7 +44,7 @@ Later, change only what changed:
 overnight show task note="Scene 4 of 7"
 ```
 
-Cards are placed and sized automatically, as large as fits, so the user can read them from bed. Fewer cards and fewer words are larger. Leave place and size alone unless the user asks.
+Cards are placed and sized automatically, as large as fits, so the user can read them from bed. Fewer cards and fewer words are larger.
 
 - **The clock stays** from start to stop, unless the user wants none.
 - **No light.** Someone may be asleep: no bright pictures or light backgrounds, unless the user asks. Give plots a black background.

@@ -86,9 +86,11 @@ overnight show progress "Render" --file render.log --match "(\d+)%"
 overnight hide task
 ```
 
-`show` makes a card, or changes the one that is there. There are cards for tasks, progress, numbers, graphs, bars, steps, logs, pictures, text, the time and the load of the PC, and they can follow a file or a command by themselves. `overnight cards` lists them, `overnight help show` explains the options, and `overnight preview` makes a picture of how it will look. You can also [design your own](components/README.md).
+`show` makes a card, or changes the one that is there. There are cards for tasks, progress, numbers, charts, bars, steps, logs, pictures, text, the time and the load of the PC, and they can follow a file or a command by themselves. `overnight cards` lists them, `overnight help show` explains the options, and `overnight preview` makes a picture of how it will look.
 
-**Place and size are automatic.** Cards are as large as possible and never overlap; when more come, they move and shrink to make room. `--at top-left` asks for a place and `--size 1.5` makes one larger than the others. `--pin` keeps a card exactly where and as large as you say, and the rest goes around it. `overnight settings size=1.5` limits how large they all get (2 is the default, 1 can be read from a bed). Pictures are shown at half brightness; `opacity=1` shows them in full.
+Place and size are automatic: cards are as large as possible and never overlap, and when more come, they move and shrink to make room. `--screen 2` puts a card on another screen. `overnight settings size=1.5` limits how large they all get (2 is the default, 1 can be read from a bed).
+
+Pictures are shown at half brightness; `opacity=1` shows them in full.
 
 `--run` runs the command you give it, again and again, with your rights. Only use commands you trust.
 

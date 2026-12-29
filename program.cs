@@ -18,7 +18,7 @@ static partial class Program {
 
   [STAThread] static int Main(string[] a) {
     Win.SetProcessDpiAwarenessContext((IntPtr)(-4));
-    string verb = a.Length > 0 ? a[0].ToLowerInvariant() : "help", old; if (OldCommands.TryGetValue(verb, out old)) verb = old;
+    string verb = a.Length > 0 ? a[0].ToLowerInvariant() : "help"; if (verb == "--help" || verb == "-h" || verb == "/?") verb = "help";
     if (!Commands.ContainsKey(verb)) return Usage("there is no command \"" + a[0] + "\"." + Guess(verb, Commands.Keys), "");
     if (a.Skip(1).Any(x => x == "--help" || x == "-h" || x == "/?")) return ShowHelp(verb == "help" ? "" : verb);
     var o = new Dictionary<string, string>(); var words = new List<string>(); string wrong = Read(verb, a, o, words); if (wrong != null) return Usage(wrong, verb);

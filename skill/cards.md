@@ -9,6 +9,7 @@
 - one number: `overnight show stat "Tests passed" 55 unit="of 55" tone=good`
 - a number over time: `overnight show chart "Loss" 0.42`, then `overnight show chart 0.40`
 - amounts side by side: `overnight show bars "Minutes per scene" "Intro=12|Chase=31"`
+- several jobs, each from 0 to 100: `overnight show bars "Scenes" "One=100%|Two=64%" max=100`
 - steps: `overnight show list "Release" "[x] Build|[>] Test|[ ] Upload|[!] Failed"`
 - what a program prints: `overnight show log "Build" --file build.log`
 - your own lines: `overnight show log add="Scene 3 done"`
@@ -35,26 +36,6 @@ overnight show stat "Queue" --run "python status.py" --every 60
 
 ## Place and size
 
-Automatic: as large as possible, never overlapping, on a screen that is lit. Only when the user wants something else:
-
-- `--at top-left` asks for a place. The card still moves if that makes the cards clearly larger.
-- `--size 1.5` makes a card larger than the others.
-- `--pin` keeps exactly that place and size, and the other cards go around it. Two pinned cards can overlap; the answer says so.
-- `--screen 2`, or `all`.
-- For good, all cards: `overnight settings size=1.5` (2 is the default).
+Automatic: as large as possible, never overlapping, on a screen that is lit. `--screen 2`, or `all`, only if the user wants it. For all cards and for good: `overnight settings size=1.5` (2 is the default, smaller numbers are smaller).
 
 A note says so if a card has no room or its screen is off. Do not restart overnight for that.
-
-## Your own kind
-
-Only if none fits. Write a `.xaml` file with the inside of the card:
-
-```xml
-<!-- Two teams and the score. Fields: a, b, score -->
-<StackPanel>
-  <TextBlock Style="{StaticResource Big}" Text="{{score|0 - 0}}"/>
-  <TextBlock Style="{StaticResource Small}" Text="{{a}} against {{b}}"/>
-</StackPanel>
-```
-
-Run `overnight preview score.xaml a=Red b=Blue score="2 - 1"` and look at the picture it names: is it dark, and does it look right? Screenshots do not show the cards. Then use `show` instead of `preview`. The template rules are in `components\README.md` next to the program.

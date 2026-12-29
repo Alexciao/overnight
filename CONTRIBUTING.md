@@ -15,7 +15,7 @@ Bug reports and pull requests are welcome. For a screen that behaves oddly, incl
 | `draw.cs` | Cards: drawing them, in a separate process |
 | `help.cs` | Every command and option, the help texts, reading the command line |
 | `commands.cs` | `show`, `hide`, `preview`, `cards`, `settings` |
-| `components/` | The built-in cards |
+| `components/` | The kinds of cards; see its [README](components/README.md) |
 | `skill/` | The Claude Code skill |
 
 `overnightw.exe` is the same program as `overnight.exe`, without a console window, for the parts that keep running.
@@ -35,6 +35,6 @@ The compiler that comes with Windows knows C# up to version 5, so newer syntax d
 - A saved value is forgotten only when the device confirms it has it back.
 - Never write to the permanent memory of a device.
 - Restoring comes before everything. Nothing about cards may delay or break it.
-- Cards never overlap, unless two are pinned.
+- Cards never overlap.
 - `stop` is safe at any time: twice, after a crash, after a restart.
 - The mode costs next to nothing while nothing changes. Do not add work to the cover's timer.

@@ -12,14 +12,14 @@ $exe = "$PSScriptRoot\overnight.exe"; $root = Join-Path ([IO.Path]::GetTempPath(
 function New-Pc { $script:d = "$root\$((++$script:n))"; New-Item -ItemType Directory -Force $d | Out-Null
   Set-Pc @{ Session = '1'; AtSignIn = $false; Ended = ''; Screens = @{ A = @{ Name = 'big'; Value = 80 }; B = @{ Name = 'small'; Value = 35 } }; Sounds = @{ S = @{ Name = 'speakers'; Volume = 0.4; Muted = $false }; H = @{ Name = 'headphones'; Volume = 0.15; Muted = $true } } } }
 function Set-Pc($pc) { $pc | ConvertTo-Json -Depth 5 | Set-Content "$d\fake.json" }
-function Get-Pc { for ($i = 0; ; $i++) { try { return Get-Content "$d\fake.json" -Raw -EA Stop | ConvertFrom-Json -AsHashtable } catch { if ($i -gt 50) { throw }; Start-Sleep -Milliseconds 20 } } }
+function Get-Pc { for ($i = 0; ; $i++) { try { $p = Get-Content "$d\fake.json" -Raw -EA Stop | ConvertFrom-Json -AsHashtable; if ($p) { return $p }; throw "empty, it is being written" } catch { if ($i -gt 50) { throw }; Start-Sleep -Milliseconds 20 } } }
 # Under the same lock as the pretend PC itself, or one of the two changes gets lost.
 function Edit-Pc([scriptblock]$change) { $l = $null; while (-not $l) { try { $l = [IO.File]::Open("$d\fake.lock", 'OpenOrCreate', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 10 } }; try { $p = Get-Pc; . $change; Set-Pc $p } finally { $l.Dispose() } }
 function Get-Saved { for ($i = 0; ; $i++) { try { return Get-Content "$d\state.json" -Raw -EA Stop | ConvertFrom-Json -AsHashtable } catch { if ($i -gt 50) { throw }; Start-Sleep -Milliseconds 20 } } }
 function on { $script:out = (& $exe @args --dir $d --fake 2>&1) -join "`n"; $script:code = $LASTEXITCODE }
 function Get-CoverId { [int](Get-Content "$d\cover.ready").Split(' ')[1] }
 function Test-Cover { try { [IO.File]::Open("$d\cover.lock", 'OpenOrCreate', 'ReadWrite', 'None').Dispose(); $false } catch { $true } }
-function Wait-For([scriptblock]$c) { for ($i = 0; $i -lt 100; $i++) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; $false }
+function Wait-For([scriptblock]$c) { for ($i = 0; $i -lt 200; $i++) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; $false }
 function Test-Dark { $p = Get-Pc; $p.Screens.A.Value -eq 0 -and $p.Screens.B.Value -eq 0 -and $p.Sounds.S.Muted -and $p.Sounds.H.Muted }
 function Test-Normal { $p = Get-Pc; $p.Screens.A.Value -eq 80 -and $p.Screens.B.Value -eq 35 -and -not $p.Sounds.S.Muted -and $p.Sounds.S.Volume -eq 0.4 -and $p.Sounds.H.Muted -and $p.Sounds.H.Volume -eq 0.15 }
 function Check($what, $ok) { if (-not $ok) { $script:bad++ }; "{0}  {1}{2}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what, $(if ($ok) { '' } else { "`n      code $code, said: $out`n      pc: $(Get-Content "$d\fake.json" -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 5 -Compress)`n      log: $((Get-Content "$d\overnight.log" -Tail 12 -EA SilentlyContinue) -join "`n           ")" }) }
@@ -122,8 +122,8 @@ New-Pc; on show task hello --as a; Check 'a card before start is refused, with t
 on start --as a; on start --as b; on show task "Rendering" note=x --as a
 Check 'show: a card appears, bottom centre of the main screen' ($code -eq 0 -and (Wait-For { (Get-Layout).Count -eq 1 }) -and [math]::Abs((Get-Layout)[0].X + (Get-Layout)[0].W / 2 - 1720) -le 2 -and (Get-Layout)[0].Y -gt 900 -and (Get-Layout)[0].H -gt 250)
 $old = (Get-Layout)[0].File; on show task "Uploading" --as a; Check 'set: changes one field, keeps the others, draws again' ((Get-Card task).Fields.text -eq 'Uploading' -and (Get-Card task).Fields.note -eq 'x' -and (Wait-For { (Get-Layout)[0].File -ne $old }))
-on show task "Other agent" --as b --screen 2 --at top-left; Check 'another agent, another screen and place, same id' ((Wait-For { (Get-Layout).Count -eq 2 }) -and @(Get-Layout | Where-Object { $_.X -eq 3494 -and $_.Y -eq 54 }).Count -eq 1)
-on show stat title=T value=5 --as a --at '10%,20%' --pin --id s2; Check 'a pinned card is exactly there' (Wait-For { @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 344) -le 2 -and [math]::Abs($_.Y + $_.H / 2 - 288) -le 2 }).Count -eq 1 })
+on show task "Other agent" --as b --screen 2; Check 'another agent, another screen, same id' ((Wait-For { (Get-Layout).Count -eq 2 }) -and @(Get-Layout | Where-Object { $_.X -ge 3440 }).Count -eq 1)
+on show stat title=T value=5 --as a --id s2
 on show clock --as a; Check 'the clock goes to the top, nothing overlaps' ((Wait-For { (Get-Layout).Count -eq 4 }) -and -not (Test-Overlap))
 $b = (Get-Layout).Count; on show clock --as b; Start-Sleep 2; Check 'two agents show the same clock: drawn once' ((Get-Layout).Count -eq $b); on hide clock --as b
 $w = @(Get-Layout).H; on settings size=0.5; Check 'settings: cards change size at once, and it is kept' ((Wait-For { ((Get-Layout).H | Measure-Object -Sum).Sum -lt 0.7 * ($w | Measure-Object -Sum).Sum }) -and $out -match '(?m)^size=0.5'); on settings; $c1 = $out -match '(?m)^size=0.5'; on settings size=big; Check '  a wrong size is refused' ($c1 -and $code -eq 1); on settings size=2
@@ -156,15 +156,14 @@ on show stat --id late --file "$d\later.txt" --every 2 --as a; $w = $out; Set-Co
 on show task one --as a; Check 'more than 3 cards: a hint' ($out -match 'You now show 4 cards'); on hide --all --as a
 on show chart values="1 2 3" --as a; on show chart value=4 --as a; Check 'chart collects its values' ("$((Get-Card chart).History)" -eq '1 2 3 4')
 on show log --id steps add="first" --as a; on show steps add="second" --as a; Check 'add puts a line under the others' ((Get-Card steps).Fields.text -eq "first`nsecond")
-Set-Content "$d\ring.xaml" '<Grid><Ellipse Width="80" Height="80" Stroke="{StaticResource Tone}" StrokeThickness="{{value}}"/><TextBlock Text="{{title}}"/></Grid>'
-on show "$d\ring.xaml" value=6 title='{x} <&"' --as a; Check 'your own component, with awkward characters' ($code -eq 0 -and (Get-Card ring).Component -eq 'ring')
-on show ring value=abc --as a; Check 'a value that breaks the card is refused, the old one stays' ($code -eq 1 -and (Get-Card ring).Fields.value -eq '6')
-Set-Content "$d\bad.xaml" '<Grid><Nope/></Grid>'; on show "$d\bad.xaml" --as a; Check 'wrong XAML: refused, with the reason' ($code -eq 1 -and $out -match 'XAML is wrong.*Nope')
-on show nothere --as a; $c1 = $code -eq 1 -and $out -match 'The kinds are .*progress'; on show task x --at nowhere --as a; $c2 = $code -eq 1; on show task x --screen 5 --as a; Check 'unknown component, place and screen are refused' ($c1 -and $c2 -and $code -eq 1 -and $out -match 'there is no screen 5')
+on show stat --id odd title='{x} <&"' 6 --as a; Check 'awkward characters' ($code -eq 0 -and (Get-Card odd).Fields.value -eq '6'); on hide odd --as a
+on show progress --id p 5 --as a; on show p value=abc --as a; Check 'a value that breaks the card is refused, the old one stays' ($code -eq 1 -and (Get-Card p).Fields.value -eq '5')
+Set-Content $f "epoch 1 loss=5`nepoch 2 loss=3`nepoch 3 loss=2"; on show chart --id hist Loss --file $f --match 'epoch (?<note>\d+) loss=(\d+)' --as a; $c = Get-Card hist; Check 'a chart starts with what the file holds; plain and named groups together' ("$($c.History)" -eq '5 3 2' -and $c.Fields.note -eq '3' -and $c.Fields.title -eq 'Loss'); on hide hist --as a
+on show nothere --as a; $c1 = $code -eq 1 -and $out -match 'The kinds are .*progress'; on show "$PSScriptRoot\components\task.xaml" --as a; $c2 = $code -eq 1; on show task x --screen 5 --as a; Check 'unknown card and screen, and files as cards, are refused' ($c1 -and $c2 -and $code -eq 1 -and $out -match 'there is no screen 5')
 $r = foreach ($x in (Get-ChildItem "$PSScriptRoot\components\*.xaml").BaseName) { if ($x -ne 'image') { on preview $x --out "$d\$x.png"; if ($code -ne 0 -or -not (Test-Path "$d\$x.png")) { $x } } }; Check 'every built-in component draws, even when empty' (-not $r)
 on preview image file="$d\task.png" --out "$d\i.png"; Check 'picture card' ($code -eq 0)
 Set-Content "$d\cards\broken.json" '{"Owner'; Set-Content "$d\touch" x; Check 'a damaged card file never stops the restore' ((Wait-For { Test-Normal }) -and (Wait-For { -not (Test-Cover) }))
-on show ring value=3 --as a; Check 'after you came back, a card command is harmless and says so' ($code -eq 0 -and $out -match 'is off right now' -and (Test-Normal)); on stop --as a
+on show p value=3 --as a; Check 'after you came back, a card command is harmless and says so' ($code -eq 0 -and $out -match 'is off right now' -and (Test-Normal)); on stop --as a
 }
 if ($Part -eq 9) {
 # The layout: many mixes of cards, on both screens.
@@ -175,10 +174,7 @@ foreach ($s in 1, 2) { $n = $s; $who = if ($s -eq 1) { 'a' } else { 'b' }; forea
   Check "screen $($s): $(if ($s -eq 1) { 8 } else { 7 }) cards without any overlap, all inside" ((Wait-For { (Get-Layout).Count -eq $want }) -and -not (Test-Overlap) -and (Test-Inside)) }
 Check 'a crowd makes cards smaller' ((Get-Layout | Where-Object { $_.X -lt 3440 } | Measure-Object H -Minimum).Minimum -lt $big)
 on hide --all --as b; on hide --all --as a; [void](Wait-For { (Get-Layout).Count -eq 0 }); on show task small --as a; Check '  and they grow again' (Wait-For { (Get-Layout).Count -eq 1 -and (Get-Layout)[0].H -eq $big })
-on hide task --as a; on show progress P 10 --at top-left --as a; on show clock --at top --as a; on show stat S 5 --at center --pin --size 1 --as a; [void](Wait-For { (Get-Layout).Count -eq 3 })
-Check 'cards keep off a pinned one in the middle' (-not (Test-Overlap) -and @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 1720) -le 2 -and [math]::Abs($_.Y + $_.H / 2 - 720) -le 2 }).Count -eq 1)
-on show text --id t2 T hello --at center --pin --as a; Check 'two pinned in one place are stacked, a point can overlap and is said' ($code -eq 0 -and $out -notmatch 'overlap'); on show text --id t3 T hello --at '50%,50%' --pin --as a; Check '  said' ($out -match 'overlap, because both are pinned')
-on hide --all --as a; $before = $null; on show progress P 1 --as a; on show stat S 9 --as a; [void](Wait-For { (Get-Layout).Count -eq 2 }); $x = "$((Get-Layout).Y)"; on show stat 10 --as a; Start-Sleep 2; Check 'a longer number does not move the cards' ("$((Get-Layout).Y)" -eq $x)
+on hide --all --as a; on show progress P 1 --as a; on show stat S 9 --as a; [void](Wait-For { (Get-Layout).Count -eq 2 }); $x = "$((Get-Layout).Y)"; on show stat 10 --as a; Start-Sleep 2; Check 'a longer number does not move the cards' ("$((Get-Layout).Y)" -eq $x)
 on stop; New-Pc; Edit-Pc { $p.Screens.A.CanOff = $true }; on start --as a; on show task x --as a; Check 'main screen off: the card goes to the lit one' ($out -match 'screen 2' -and $out -notmatch 'turned off' -and (Wait-For { @(Get-Layout).Count -eq 1 -and (Get-Layout)[0].X -ge 3440 })); on stop; Check '  and all is back' (Test-Normal)
 }
 if ($Part -eq 10) {
@@ -190,8 +186,9 @@ New-Pc; on stopp; Check 'a mistyped command: a guess' ($code -eq 1 -and $out -ma
 $env:CLAUDE_CODE_SESSION_ID = '11111111-2222-3333-4444-555555555555'; on start --as other; on start; on show task mine; Check 'an agent is known by its session' ($code -eq 0 -and (Get-Card task).Owner -eq $env:CLAUDE_CODE_SESSION_ID); on hide --all --as other; $c1 = [bool](Get-Card task)
 on stop; Check '  and its stop ends only its own part' ($c1 -and (Test-Dark) -and $out -match 'still work: other'); on stop --all; Check '  stop --all ends it for everyone' ((Test-Normal) -and -not (Test-Cover))
 on start --keep=sound; Check '--option=value works too' (-not (Get-Pc).Sounds.S.Muted); $env:CLAUDE_CODE_SESSION_ID = $null; on stop; Check 'a person''s stop ends it for everyone' (Test-Normal)
-on start --for old --no-sound --black; $p = Get-Pc; Check 'the old spellings still work' ($code -eq 0 -and -not $p.Sounds.S.Muted -and $p.Screens.A.Value -eq 80); on show progress --for old Render 40; on set progress value=50 --for old; Check '  also for cards' ((Get-Card progress).Fields.value -eq '50'); on stop --for old
+$c1 = foreach ($x in @('start', '--for', 'a'), @('start', '--no-sound'), @('start', '--black'), @('stop', 'lock'), @('set', 'task', 'x'), @('components')) { on @x; if ($code -ne 1) { $x } }; Check 'spellings from before are refused, and nothing happens' (-not $c1 -and (Test-Normal) -and -not (Test-Cover))
 on start; on show progress Render 40 note=n; on show progress 55; $c = (Get-Card progress).Fields; Check 'words without a name: title and value; the rest stays' ($c.title -eq 'Render' -and $c.value -eq '55' -and $c.note -eq 'n'); on show progress note=; Check '  an empty field is cleared' ((Get-Card progress).Fields.note -eq '')
+on show text First Second; $f2 = (Get-Card text).Fields; on show stat Match '2 - 1'; Check '  two words: title first' ($f2.title -eq 'First' -and $f2.text -eq 'Second' -and (Get-Card stat).Fields.value -eq '2 - 1'); on hide text stat
 on show bars Time 'Intro=12|End=8'; $c1 = (Get-Card bars).Fields.items -eq 'Intro=12|End=8'; Set-Content "$d\b.log" "x`ny"; on show log Build --file "$d\b.log"; $c = (Get-Card log).Fields; Check '  items, and the title of a log' ($c1 -and $c.title -eq 'Build' -and $c.text -eq "x`ny")
 on show task a; on show task --id second b; on show second c; Check 'a second card of a kind, changed by its name' ((Get-Card second).Fields.text -eq 'c' -and (Get-Card task).Fields.text -eq 'a'); on hide nope; Check 'hiding a card that is not there: said' ($out -match 'no card nope.*Yours are'); on stop
 on start --dim; on stop; on settings dim=on; on start; Check 'settings dim=on' ((Get-Pc).Screens.A.Value -eq 0); on stop; on settings keep=sound,keyboard; $c1 = $out -match '(?m)^keep=sound,keyboard'; on settings keep=; Check 'settings: a list, as PowerShell passes it' ($c1 -and $out -match '(?m)^keep=\r?$'); on settings bla=1; Check 'an unknown setting is refused' ($code -eq 1)

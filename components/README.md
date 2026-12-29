@@ -1,8 +1,8 @@
 # Components
 
-Every `.xaml` file in this folder is a component. `task.xaml` is what `overnight show task` uses. To add one, put a file here, or give its path: `overnight show E:\my\ring.xaml value=42`. Try it without the dark screens with `overnight preview`.
+Every `.xaml` file in this folder is a kind of card: `task.xaml` is what `overnight show task` uses. This page is for changing the built-in ones or proposing a new one. Try a change with `overnight preview`.
 
-A file holds the inside of a card, in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/). You do not need `xmlns` lines or a background. Start it with a comment that says what it is, its fields and an example; `overnight help NAME` prints that, and `overnight cards` its first sentence.
+A file holds the inside of a card, in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/), without `xmlns` lines or a background. It starts with a comment that says what it is, its fields and an example; `overnight help NAME` prints that, and `overnight cards` its first sentence.
 
 ```xml
 <!-- A ring that gets thicker.

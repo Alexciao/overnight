@@ -17,11 +17,17 @@ public class Card {
   public bool Uses(string field) { return Regex.IsMatch(Template, @"\{\{(#if\s+|#each\s+)?" + Regex.Escape(field) + @"(\||\}\})"); }
 }
 
+public class Settings { public double Scale = 2; }   // Scale: size of all cards; 2 is readable from a bed
+
 public class CardStore {
   readonly Store store; public readonly string Dir; static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 20000000 };
   public CardStore(Store s) { store = s; Dir = s.At("cards"); }
   public T Locked<T>(Func<T> f) { using (var l = store.WaitHold("cards.lock", 15000)) { if (l == null) throw new Exception("the cards are locked by another command"); return f(); } }
   string PathOf(string key) { using (var h = SHA1.Create()) return Path.Combine(Dir, BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(key)), 0, 8).Replace("-", "").ToLowerInvariant() + ".json"); }
+  public Settings Settings() { try { var p = store.At("settings.json"); if (File.Exists(p)) { var s = json.Deserialize<Settings>(ReadText(p)); if (s != null && s.Scale >= 0.3 && s.Scale <= 8) return s; } } catch (Exception) { } return new Settings(); }
+  public void Save(Settings s) { WriteText(store.At("settings.json"), json.Serialize(s)); foreach (var c in All().Take(1)) Locked(() => { Save(c); return 0; }); }   // saving a card again makes the screens redraw
+  // Two agents that both show the time in the same place: once is enough.
+  public static List<Card> WithoutDoubles(List<Card> all) { return all.GroupBy(c => c.Alone && !c.Live && c.Fields.Count == 0 ? c.Template + c.Screen + c.At + c.Scale + " " + c.Width : c.Key).Select(g => g.First()).ToList(); }
   public long Stamp() { return Directory.Exists(Dir) ? Directory.GetLastWriteTimeUtc(Dir).Ticks : 0; }   // changes with every card that is saved or removed
   public bool Any() { return Directory.Exists(Dir) && Directory.EnumerateFiles(Dir, "*.json").Any(); }
   public List<Card> All() {

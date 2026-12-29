@@ -57,6 +57,8 @@ overnight hide task
 
 There are cards for tasks, progress, numbers, graphs, bars, steps, logs, pictures, text, the time and the load of the PC. They can follow a file or a command by themselves, and sit anywhere on any screen. `overnight components` lists them, `overnight help cards` explains the options, and `overnight preview` makes a picture of how it will look. You can also [design your own](components/README.md).
 
+The text is large enough to read from a bed. `overnight settings scale=1.5` makes all cards smaller for good, `scale=3` larger, and `--scale` changes a single card. Pictures are shown at half brightness; `opacity=1` shows them in full.
+
 `--run` runs the command you give it, again and again, with your rights. Only use commands you trust.
 
 ## Several agents at once

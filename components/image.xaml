@@ -1,8 +1,9 @@
 <!-- A picture file: a plot, a finished frame. Drawn again when the file changes.
-Fields: file, title, note
+It is shown at half brightness, because a bright picture lights up a dark room.
+Fields: file, title, note, opacity (0.5 if not given, 1 is full)
 Example: overnight show image file="E:\Work\frame.png" title="Last frame" -->
 <StackPanel>
   <TextBlock Style="{StaticResource Small}" Text="{{title}}" Margin="0,0,0,6"/>
-  <Image Source="{{image}}" MaxHeight="420" Opacity="0.8" Stretch="Uniform"/>
+  <Image Source="{{image}}" MaxHeight="420" Opacity="{{opacity|0.5}}" Stretch="Uniform"/>
   <TextBlock Style="{StaticResource Small}" Text="{{note}}" Margin="0,6,0,0"/>
 </StackPanel>

@@ -64,6 +64,7 @@ Cards, to show something on the dark screens:
       common = " --dir \"" + store.Dir + "\"" + (fake ? " --fake" : "");
       eng = new Engine(store, fake ? (IHardware)new FakeHardware(store) : new RealHardware(WExe() + " _recover" + (o.ContainsKey("--dir") ? common : "")));
       string who = o.ContainsKey("--for") ? o["--for"] : null, end = o.ContainsKey("--shutdown") ? "shutdown" : o.ContainsKey("--lock") ? "lock" : null;
+      if (cards || verb == "_panel") Draw.Scale = new CardStore(store).Settings().Scale;
       switch (verb) {
         case "start": return Start(who ?? "you", hours, o.ContainsKey("--dim") ? "dim" : o.ContainsKey("--black") ? "black" : null);
         case "stop": return Stop(who, end, o.ContainsKey("--dry-run"));
@@ -74,6 +75,7 @@ Cards, to show something on the dark screens:
         case "hide": return HideCard(who, words, o.ContainsKey("--all"));
         case "preview": return Preview(words, o);
         case "components": return Components();
+        case "settings": return SettingsCommand(words);
         case "_recover": return Recover();
         case "_shutdown": return ShutdownMain(o.ContainsKey("--seconds") ? int.Parse(o["--seconds"]) : 60, o.ContainsKey("--dry-run"));
         default: return Usage("unknown command " + a[0]); }

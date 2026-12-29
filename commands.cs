@@ -2,7 +2,7 @@
 using System; using System.Collections.Generic; using System.Drawing; using System.Globalization; using System.IO; using System.Linq; using System.Text.RegularExpressions; using System.Threading;
 
 static partial class Program {
-  static readonly string[] CardVerbs = { "show", "set", "hide", "preview", "components" };
+  static readonly string[] CardVerbs = { "show", "set", "hide", "preview", "components", "settings" };
   static readonly string[] CardOptions = { "--id", "--at", "--screen", "--width", "--scale", "--order", "--file", "--match", "--run", "--every", "--out" };
   const string CardHelp = @"Cards show something on the dark screens while the mode is on.
 
@@ -17,7 +17,10 @@ static partial class Program {
   --at PLACE     bottom (default), top, center, left, right, top-left, top-right, bottom-left,
                  bottom-right, or a point on the screen like 30%,70%
   --screen N     primary (default), 1, 2, ... or all
-  --width N  --scale N  --order N    size, and place in a stack (low is higher up)
+  --width N  --scale N  --order N    size (--scale 1.5 is half as large again), and place in
+                                     a stack (low is higher up)
+
+  overnight settings scale=2         size of all cards, kept for next time; 2 if never changed
 
 Cards that keep themselves up to date:
   --file FILE    show the end of this file, or with --match a value from it
@@ -30,6 +33,10 @@ Cards that keep themselves up to date:
 COMPONENT can also be your own .xaml file; see components\README.md.";
 
   static readonly string ComponentDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "components");
+  static int SettingsCommand(List<string> words) {
+    var cards = new CardStore(store); var s = cards.Settings();
+    foreach (var w in words) { double n; if (!w.StartsWith("scale=") || !Fill.Number(w.Substring(6), out n) || n < 0.3 || n > 8) throw new Exception("the only setting is scale, a number from 0.3 to 8, for example: overnight settings scale=2.5"); s.Scale = n; }
+    if (words.Count > 0) { cards.Save(s); Draw.Scale = s.Scale; } Console.WriteLine("scale=" + s.Scale.ToString(CultureInfo.InvariantCulture)); return 0; }
   static string Where(Card c) { return (c.Screen == "all" ? "all screens" : "screen " + c.Screen) + ", " + c.At; }
   static void DropCards(IEnumerable<string> keep) { try { new CardStore(store).KeepOnly(new HashSet<string>(keep)); } catch (Exception e) { store.Log("removing cards: " + e.Message); } }
 
@@ -76,7 +83,7 @@ COMPONENT can also be your own .xaml file; see components\README.md.";
     var cards = new CardStore(store); var notes = new List<string>(); var s = store.Load(); string ses = eng.Hw.Session(); Hold h;
     if (!s.Holds.TryGetValue(who, out h) || h.Session != ses || h.UntilUtcTicks <= DateTime.UtcNow.Ticks) throw new Exception("\"" + who + "\" has not started the mode. Use the same --for name as in start, or try the card with preview");
     Card c;
-    if (verb == "show") { c = MakeCard(who, words, o, notes); cards.Locked(() => { var others = cards.All().Where(x => x.Owner == who && x.Id != c.Id).ToList(); if (others.Count >= 8) throw new Exception("you already show 8 cards; hide one first"); if (others.Count >= 3) notes.Add("You now show " + (others.Count + 1) + " cards. Up to 3 stay easy to read."); cards.Save(c); return 0; }); }
+    if (verb == "show") { c = MakeCard(who, words, o, notes); cards.Locked(() => { var others = cards.All().Where(x => x.Owner == who && x.Id != c.Id).ToList(); if (others.Count >= 8) throw new Exception("you already show 8 cards; hide one first"); int busy = others.Concat(new[] { c }).Count(x => !x.Uses("time")); if (busy > 3) notes.Add("You now show " + busy + " cards. Up to 3 stay easy to read."); cards.Save(c); return 0; }); }
     else { if (words.Count == 0) throw new Exception("say which card to change"); c = null; cards.Locked(() => { c = cards.Get(who, words[0]); if (c == null) throw new Exception("there is no card \"" + words[0] + "\" for \"" + who + "\"; make it with show"); Change(c, words.Skip(1), o, notes, true); cards.Save(c); return 0; }); }
     bool on = s.On && store.IsHeld("cover.lock"); var hidden = Draw.ScreensOf(c, Places.Now(fake)).Where(p => { SavedScreen x; return p.Id != null && s.Screens.TryGetValue(p.Id, out x) && x.Off; }).ToList();
     if (!on) notes.Add("The mode is off right now, so nobody sees this."); else if (hidden.Count > 0) notes.Add("Screen " + string.Join(", ", hidden.Select(p => p.Number)) + " is turned off, so nobody sees the card there. Use another screen, or start with --dim.");
@@ -88,10 +95,11 @@ COMPONENT can also be your own .xaml file; see components\README.md.";
     Console.WriteLine(n == 1 ? "1 card hidden." : n + " cards hidden."); return 0; }
 
   static int Preview(List<string> words, Dictionary<string, string> o) {
-    var notes = new List<string>(); var list = words.Count > 0 ? new List<Card> { MakeCard("preview", words, o, notes) } : new CardStore(store).All(); if (list.Count == 0) throw new Exception("no cards are shown; name a component to try one");
+    var notes = new List<string>(); var list = words.Count > 0 ? new List<Card> { MakeCard("preview", words, o, notes) } : CardStore.WithoutDoubles(new CardStore(store).All()); if (list.Count == 0) throw new Exception("no cards are shown; name a component to try one");
     var all = Places.Now(fake); var pics = new List<Draw.Picture>();
     foreach (var c in list) foreach (var s in Draw.ScreensOf(c, all)) pics.Add(Draw.Make(c, s, Draw.Full(c, store.At("frames"))));
     var placed = Draw.Place(pics); if (placed.Count < pics.Count) notes.Add((pics.Count - placed.Count) + " cards do not fit in their place.");
+    for (int i = 0; i < placed.Count; i++) for (int j = 0; j < i; j++) { var a = placed[i].Value; var b2 = placed[j].Value; if (new Rectangle(a.X, a.Y, a.W, a.H).IntersectsWith(new Rectangle(b2.X, b2.Y, b2.W, b2.H))) notes.Add(placed[j].Key.Card.Id + " and " + placed[i].Key.Card.Id + " overlap."); }
     foreach (var g in placed.GroupBy(p => p.Key.Screen.Number)) { var s = g.First().Key.Screen; string file = o.ContainsKey("--out") ? Path.GetFullPath(o["--out"]) : store.At("preview.png"); if (placed.Select(p => p.Key.Screen.Number).Distinct().Count() > 1) file = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file) + "-" + s.Number + ".png");
       using (var b = new Bitmap(s.W, s.H)) { using (var d = Graphics.FromImage(b)) { d.Clear(Color.Black); foreach (var p in g) using (var i = Image.FromStream(new MemoryStream(p.Key.Data))) d.DrawImage(i, p.Value.X - s.X, p.Value.Y - s.Y, p.Value.W, p.Value.H); } b.Save(file); } Console.WriteLine("Screen " + s.Number + ": " + file); }
     foreach (var n in notes) Console.WriteLine("Note: " + n); return 0; }

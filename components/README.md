@@ -36,6 +36,6 @@ These are made for you:
 
 - Text styles: none (normal), `Big`, `Small`, `Mono`.
 - Brushes: `Text`, `Quiet`, `Track` (dark line), `Tone`.
-- One unit is a pixel on a 1080p screen. Larger screens scale it.
-- The colours are soft because someone may sleep in the room. Avoid pure white and large bright areas.
+- Sizes are multiplied by `overnight settings scale` (2 at first), by the card's own `--scale`, and by the height of the screen. With scale 1, one unit is a pixel on a 1080p screen.
+- The colours are soft because someone may sleep in the room. Avoid pure white, large bright areas and light backgrounds.
 - A card is a still picture that is drawn again when its values change. Animations do not play.

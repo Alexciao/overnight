@@ -11,10 +11,10 @@ public static class Draw {
   // What every card gets around it. Colours are soft on purpose: someone may sleep next to this.
   const string Head = @"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='Black' Padding='4' TextOptions.TextFormattingMode='Ideal' Typography.NumeralAlignment='Tabular' TextBlock.TextAlignment='{0}'>
 <Border.Resources>
-  <SolidColorBrush x:Key='Text' Color='#C4C4C4'/><SolidColorBrush x:Key='Quiet' Color='#858585'/><SolidColorBrush x:Key='Track' Color='#2C2C2C'/><SolidColorBrush x:Key='Tone' Color='{1}'/>
+  <SolidColorBrush x:Key='Text' Color='#C4C4C4'/><SolidColorBrush x:Key='Quiet' Color='#9A9A9A'/><SolidColorBrush x:Key='Track' Color='#2C2C2C'/><SolidColorBrush x:Key='Tone' Color='{1}'/>
   <Style TargetType='TextBlock'><Setter Property='FontFamily' Value='Segoe UI'/><Setter Property='FontSize' Value='20'/><Setter Property='Foreground' Value='#C4C4C4'/><Setter Property='TextWrapping' Value='Wrap'/></Style>
   <Style x:Key='Big' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='28'/><Setter Property='Foreground' Value='#D8D8D8'/></Style>
-  <Style x:Key='Small' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='16'/><Setter Property='Foreground' Value='#858585'/></Style>
+  <Style x:Key='Small' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='18'/><Setter Property='Foreground' Value='#9A9A9A'/></Style>
   <Style x:Key='Mono' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontFamily' Value='Cascadia Mono, Consolas'/><Setter Property='FontSize' Value='15'/><Setter Property='Foreground' Value='#A0A0A0'/><Setter Property='TextAlignment' Value='Left'/></Style>
 </Border.Resources><StackPanel>";
 
@@ -22,7 +22,7 @@ public static class Draw {
     string body = Fill.Xaml(c, pictures);
     // Old news says so, so nobody trusts the numbers of an agent that got stuck.
     var age = DateTime.UtcNow - new DateTime(c.Updated, DateTimeKind.Utc); 
-    string foot = !c.Alone && age.TotalMinutes > Math.Max(10, c.Every / 20) ? "<TextBlock Style='{StaticResource Small}' FontSize='14' Margin='0,6,0,0' Text='updated " + new DateTime(c.Updated, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm") + "'/>" : "";
+    string foot = !c.Alone && age.TotalMinutes > Math.Max(10, c.Every / 20) ? "<TextBlock Style='{StaticResource Small}' FontSize='16' Margin='0,6,0,0' Text='updated " + new DateTime(c.Updated, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm") + "'/>" : "";
     return string.Format(Head, c.At.EndsWith("left") ? "Left" : c.At.EndsWith("right") ? "Right" : "Center", Fill.Tone(c)) + body + foot + "</StackPanel></Border>"; }
 
   public static byte[] Png(string xaml, Card c, double scale, double maxW, double maxH, out int w, out int h) {
@@ -40,7 +40,8 @@ public static class Draw {
   static void HideEmpty(DependencyObject o) { var t = o as System.Windows.Controls.TextBlock; if (t != null && new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text.Trim() == "") t.Visibility = Visibility.Collapsed; foreach (var x in LogicalTreeHelper.GetChildren(o)) if (x is DependencyObject) HideEmpty((DependencyObject)x); }
 
   public class Picture { public Card Card; public ScreenPlace Screen; public int W, H; public string File; public byte[] Data; }
-  public static double ScaleOn(ScreenPlace s, Card c) { return s.H / 1080.0 * c.Scale; }
+  public static double Scale = 2;   // from the settings
+  public static double ScaleOn(ScreenPlace s, Card c) { return s.H / 1080.0 * c.Scale * Scale; }
   public static IEnumerable<ScreenPlace> ScreensOf(Card c, List<ScreenPlace> all) { if (c.Screen == "all") return all; int n; if (!int.TryParse(c.Screen, out n)) n = 1; return all.Where(s => s.Number == n); }
 
   // Cards in the same place are stacked. Whatever does not fit any more is left out.
@@ -90,10 +91,10 @@ public class Panel {
       lock (busy) { busy.Remove(c.Key); next[c.Key] = DateTime.UtcNow.AddSeconds(c.Every); } }); }
 
   void Show(List<Card> all) {
-    var places = screens(); var pics = new List<Draw.Picture>();
+    Draw.Scale = cards.Settings().Scale; all = CardStore.WithoutDoubles(all); var places = screens(); var pics = new List<Draw.Picture>();
     foreach (var c in all) foreach (var s in Draw.ScreensOf(c, places)) {
       string key = c.Key + "\n" + s.Number; KeyValuePair<string, Draw.Picture> old; bool had = done.TryGetValue(key, out old);
-      try { string xaml = Draw.Full(c, frames), sign = xaml + "|" + s.W + "x" + s.H + "|" + c.Width + "|" + c.Scale;
+      try { string xaml = Draw.Full(c, frames), sign = xaml + "|" + s.W + "x" + s.H + "|" + c.Width + "|" + c.Scale * Draw.Scale;
         if (!had || old.Key != sign) { var p = Draw.Make(c, s, xaml); p.File = "card_" + Process.GetCurrentProcess().Id + "_" + ++made + ".png"; File.WriteAllBytes(Path.Combine(frames, p.File), p.Data); p.Data = null; old = done[key] = new KeyValuePair<string, Draw.Picture>(sign, p); had = true; if (made % 50 == 0) GC.Collect(); }
       } catch (Exception e) { Say("card " + c.Id + ": " + e.Message); }   // keep the last good picture
       if (had) { old.Value.Card = c; old.Value.Screen = s; pics.Add(old.Value); } }

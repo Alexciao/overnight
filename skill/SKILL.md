@@ -36,16 +36,21 @@ Add `--hours N` (at most 48) if the work may take more than 10 hours. After that
 
 ## 3. Show what you are doing
 
-The user may glance at the dark screens. You can put small cards there, by default at the bottom centre of the main screen. Right after the start, show one with the job as a whole:
+The user may glance at the dark screens from bed. Right after the start, show the time and the job as a whole:
 
 ```
+overnight show clock --at top --for ${CLAUDE_SESSION_ID}
 overnight show task "Rendering the trailer" note="Scene 3 of 7" --for ${CLAUDE_SESSION_ID}
 overnight set task note="Scene 4 of 7" --for ${CLAUDE_SESSION_ID}
 ```
 
-For many jobs that one card is enough. Add another only if the user would want to know it from across the room, such as how far a long render is. Then read [cards.md](cards.md) first: it has progress bars, graphs, logs, your own designs, and cards that update themselves.
+**The clock** stays on at least one screen that is not turned off, from start to stop. Leave it out only if the user asks for no clock. It does not matter if another agent shows one too: the same clock is drawn once.
 
-- Keep it to 1 or 2 cards, never more than 3, with a few words each. A number should be one you really measured.
+**No light:** the user may be asleep. Show no bright pictures, light backgrounds or large bright areas unless the user asks for them. A picture that is mostly black is fine; if you make a plot, give it a black background.
+
+For many jobs the clock and that one card are enough. Add another only if the user would want to know it from across the room, such as how far a long render is. Then read [cards.md](cards.md) first: it has progress bars, graphs, logs, your own designs, and cards that update themselves.
+
+- Besides the clock, keep it to 1 or 2 cards, never more than 3, with a few words each. The text is large so that it can be read from bed; do not make it smaller to fit more in. A number should be one you really measured.
 - Update when something changes for the user: a new phase, a failure, being stuck. Not at every step. If the same `overnight` command would run again and again, use a card that updates itself.
 - Never make work wait for a card. If a card command fails, carry on without it.
 - No passwords, keys, private messages or other people's data: anyone in the room can read it.

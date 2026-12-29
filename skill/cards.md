@@ -12,7 +12,7 @@ All commands take `--for ${CLAUDE_SESSION_ID}`, left out below. `overnight compo
 - steps: `show list items="[x] Build|[>] Test|[ ] Upload|[!] Failed"`
 - output of a program: `show log title="Build" --file build.log`
 - lines of your own: `show log --id notes add="Scene 3 done"`, then `set notes add="..."`
-- a plot or a finished frame: `show image file="E:\work\plot.png"`
+- a plot or a finished frame: `show image file="E:\work\plot.png"`, only if it is dark or the user asked for it (it is shown at half brightness; `opacity=1` is full)
 - other: `show text`, `show clock`, `show pc`
 
 `show` makes a card or replaces it. `set ID field=value` changes only those fields. `hide ID` removes it. `tone=good`, `warn` or `bad` changes the colour. A card's id is the component's name unless you give `--id`.
@@ -35,7 +35,7 @@ overnight show stat --run "python status.py" --every 60
 
 ## Place
 
-`--at bottom` is the default. Others: `top`, `center`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`, or a point such as `30%,70%`. `--screen` takes `primary`, `1`, `2` or `all`. Cards in the same place are stacked. Stay with the default unless the user asks for something else. `--scale 1.5` makes a card larger.
+`--at bottom` is the default. Others: `top`, `center`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`, or a point such as `30%,70%`. `--screen` takes `primary`, `1`, `2` or `all`. Cards in the same place are stacked. Stay with the default unless the user asks for something else. `--scale 1.5` makes one card larger. If the user wants all text larger or smaller from now on, run `overnight settings scale=2.5` (2 is the default). Cards are wide, so on a small screen use `center`, `top` and `bottom` rather than two corners; `overnight preview` says if cards overlap.
 
 A screen that is turned off shows nothing; the output tells you. Do not restart the mode for that.
 
@@ -56,4 +56,4 @@ overnight preview score.xaml a=Red b=Blue score="2 - 1"
 overnight show score.xaml a=Red b=Blue score="2 - 1"
 ```
 
-`preview` prints the path of a picture. Look at it before you show your own design: the covers do not appear in screenshots. The rules for templates are in `components\README.md` next to the program.
+`preview` prints the path of a picture. Look at it before you show your own design, and check that it is dark: the covers do not appear in screenshots. The rules for templates are in `components\README.md` next to the program.

@@ -116,11 +116,13 @@ function Get-PanelId { try { [IO.File]::Open("$d\panel.lock", 'OpenOrCreate', 'R
 if ($Part -eq 6) {
 New-Pc; on show task hello --for a; Check 'a card before start is refused, with the reason' ($code -eq 1 -and $out -match 'has not started')
 on start --for a; on start --for b; on show task "Rendering" note=x --for a
-Check 'show: a card appears, bottom centre of the main screen' ($code -eq 0 -and (Wait-For { (Get-Layout).Count -eq 1 }) -and [math]::Abs((Get-Layout)[0].X + (Get-Layout)[0].W / 2 - 1720) -le 2 -and (Get-Layout)[0].Y -gt 1200)
+Check 'show: a card appears, bottom centre of the main screen' ($code -eq 0 -and (Wait-For { (Get-Layout).Count -eq 1 }) -and [math]::Abs((Get-Layout)[0].X + (Get-Layout)[0].W / 2 - 1720) -le 2 -and (Get-Layout)[0].Y -gt 1000)
 $old = (Get-Layout)[0].File; on set task "Uploading" --for a; Check 'set: changes one field, keeps the others, draws again' ((Get-Card task).Fields.text -eq 'Uploading' -and (Get-Card task).Fields.note -eq 'x' -and (Wait-For { (Get-Layout)[0].File -ne $old }))
 on show task "Other agent" --for b --screen 2 --at top-left; Check 'another agent, another screen and place, same id' ((Wait-For { (Get-Layout).Count -eq 2 }) -and @(Get-Layout | Where-Object { $_.X -eq 3494 -and $_.Y -eq 54 }).Count -eq 1)
 on show stat title=T value=5 --for a --at '10%,20%' --id s2; Check 'a free position' (Wait-For { @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 344) -le 2 -and [math]::Abs($_.Y + $_.H / 2 - 288) -le 2 }).Count -eq 1 })
 on show clock --for a --at bottom; Check 'two cards in one place are stacked' (Wait-For { $b = @(Get-Layout | Where-Object { [math]::Abs($_.X + $_.W / 2 - 1720) -le 2 }); $b.Count -eq 2 -and [math]::Abs($b[0].Y - $b[1].Y) -ge $b[0].H })
+$b = (Get-Layout).Count; on show clock --for b --at bottom; Start-Sleep 2; Check 'two agents show the same clock: drawn once' ((Get-Layout).Count -eq $b); on hide clock --for b
+on settings scale=3; $w = @(Get-Layout).W; Check 'settings: the cards grow at once, and it is kept' ((Wait-For { ((Get-Layout).W | Measure-Object -Sum).Sum -gt 1.3 * ($w | Measure-Object -Sum).Sum }) -and $out -eq 'scale=3'); on settings; $c1 = $out -eq 'scale=3'; on settings scale=big; Check '  a wrong size is refused' ($c1 -and $code -eq 1); on settings scale=2
 on status; Check 'status lists the cards' ($out -match 'Card: task \(task\), screen primary, bottom, for a')
 on stop --for a; Check 'an agent stops: only its cards go away' ((Wait-For { (Get-Layout).Count -eq 1 }) -and (Get-Card task).Owner -eq 'b')
 on hide task --for b; Check 'hide' ((Wait-For { (Get-Layout).Count -eq 0 }) -and $out -match '1 card hidden')

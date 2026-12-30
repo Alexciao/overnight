@@ -1,14 +1,20 @@
 # overnight
 
-Lets a Windows PC work through the night behind dark, silent screens, and puts everything back afterwards.
+**Leave your PC working all night, with the room dark and quiet.**
 
-`overnight start` covers every screen in black, makes each one as dark as it can, mutes the sound, and turns off the lights of the case, the keyboard and a Stream Deck where it can. Windows still thinks the screens are on, so apps that stop drawing when the screens sleep, such as Roblox Studio, carry on. Coding agents can use it too, and show what they are doing on the dark screens.
+Turning a monitor off or letting the PC sleep can stall a render, a download or a coding agent. overnight leaves Windows awake and makes it *look* off: screens black, sound muted, supported lights out. When you come back, or when the work is done, your settings are restored.
 
-![Cards on a dark screen](docs/cards.png)
+![A black screen showing a clock, a task, a progress bar, a chart and a list of steps](docs/cards.png)
+
+*Optional [cards](docs/cards.md) show how the work is going, readable from across the room.*
 
 ## Install
 
-You need Windows 10 (version 2004) or 11, and [PowerShell 7](https://aka.ms/powershell) for the scripts. There is nothing to download: it is built with the compiler that comes with Windows.
+You need:
+
+- Windows 10 (version 2004 or newer) or Windows 11, 64-bit
+- [PowerShell 7](https://aka.ms/powershell)
+- [Git](https://git-scm.com/download/win)
 
 ```powershell
 git clone https://github.com/Alexciao/overnight
@@ -16,101 +22,85 @@ cd overnight
 .\install.ps1
 ```
 
-This builds the program, adds the folder to your user PATH and, if you use [Claude Code](https://claude.com/claude-code), installs the `/overnight` skill. Use `-NoSkill` or `-NoPath` to leave one out. Open a new terminal afterwards.
+Run these in PowerShell 7 (`pwsh`), then open a new terminal.
 
-## Use
+The installer builds the program with the C# compiler already in Windows, adds this folder to your user `PATH`, and, if you have [Claude Code](https://claude.com/claude-code), adds the `/overnight` skill. Skip either of the last two with `-NoPath` or `-NoSkill`. The program runs from this folder, so keep it.
 
-```
+## Try it
+
+```powershell
 overnight start
-overnight stop
-overnight stop --lock
+```
+
+The screens go black and the sound is muted. Wait a few seconds, then move the mouse or press a key. Everything comes back.
+
+That is the whole idea. Your apps keep running the entire time.
+
+## Use it
+
+**With a coding agent.** In Claude Code, type `/overnight` followed by the work, or say "run this overnight". The agent darkens the PC, works, and restores it when it has finished. `/overnight lock` and `/overnight shutdown` also lock or shut down the PC at the end. [More about agents](docs/agents.md).
+
+**With your own script.** Put your job between `start` and `stop`, save the lines in one `.ps1` file, and run it:
+
+```powershell
+overnight start
+.\my-long-job.ps1          # replace with your job
 overnight stop --shutdown
-overnight status
-overnight help
 ```
 
-It works the same from PowerShell, cmd and Git Bash, and you can close the terminal afterwards. In Claude Code, type `/overnight`, `/overnight lock` or `/overnight shutdown`, or just say "run this overnight": the PC stays dark while the agent works and comes back when the work is fully done.
+A lock or shutdown still happens if you come back early. Stop your script, or press **Cancel** on the shutdown countdown. For an agent, see [coming back while agents work](docs/agents.md#coming-back-while-agents-work).
 
-- **Coming back early:** a key, a click or a clear mouse movement puts everything back, sound included. The first 3 seconds do not count.
-- **Shutdown:** a window with a Cancel button shows for 60 seconds. Apps are not forced to close, so one with unsaved work can hold the shutdown back.
-- **If something goes wrong:** the old values are saved before anything changes, and each one is forgotten only when the device has it back. After a crash or power cut, the next `stop` or the next sign-in puts them back.
+**By hand.** Run `overnight start` and go to bed.
 
-### How dark
+| Command | What it does |
+|---|---|
+| `overnight start` | Darken and silence the PC |
+| `overnight stop` | Put everything back |
+| `overnight stop --lock` | Put everything back, then lock |
+| `overnight stop --shutdown` | Put everything back, then shut down, with 60 seconds to cancel |
+| `overnight status` | Show what is dark now and what it will go back to |
+| `overnight help` | Show all commands |
 
-Each screen gets the first of these that works for it:
+## Before you rely on it
 
-1. **Off:** the backlight is really off. Only for screens that list a light sleep over DDC/CI (`D6` value `04`), because the PC can wake those again and Windows still sees them.
-2. **Dim:** brightness 0.
-3. **Black:** only the black cover.
+- **It is not a lock screen.** Anyone who touches the mouse or keyboard gets your desktop. To protect it, lock the PC when the work ends with `stop --lock`.
+- **It ends by itself after 10 hours.** Use `overnight start --hours 24` for longer, up to 48.
+- **It stops Windows from going to sleep on its own.** Closing a laptop lid or choosing Sleep still works.
+- **Not every device can be darkened.** Laptop screens are covered in black but their backlight stays on. Most mice keep their lights. See [what gets darkened](docs/how-it-works.md).
 
-`start --dim` never turns a screen off. `start --keep screens` only uses the cover. A screen that disappears from Windows or wakes by itself when turned off is only dimmed from then on. If a screen ever stays dark, press its power button.
+## Choose what goes dark
 
-### Lights
+| Part | What it covers |
+|---|---|
+| `cover` | A black window on every screen, which also notices when you come back |
+| `screens` | Monitor backlight: dimmed or turned off |
+| `sound` | Muting |
+| `lights` | Case and device lights |
+| `keyboard` | Keyboard lights |
+| `streamdeck` | Stream Deck brightness |
 
-| Part | What it reaches | How |
-|---|---|---|
-| `lights` | Devices with Windows Dynamic Lighting | the Windows brightness setting for them |
-| `lights` | Alienware cases with the AW-ELC controller (USB `187C:0550`) | its dim command |
-| `keyboard` | Keyboards that work with VIA (QMK), over a cable | light effect off, then the old one again |
-| `streamdeck` | Elgato Stream Deck | brightness 0, then the value from the Elgato app |
+`--keep` leaves the listed parts alone. `--only` uses nothing else.
 
-Nothing is written to the permanent memory of a device. `overnight status` lists what it found.
-
-- Tested on an Alienware Aurora R12, a Keychron K10 Max and a Stream Deck Neo. Dynamic Lighting follows Microsoft's documented standard but has not been tried on a real device yet.
-- The Alienware controller cannot say how dim it is, so it always goes back to full: your own colors and effects, not dimmed.
-- Mice and other devices that only have a maker's own protocol are left alone. Some of those protocols write to permanent memory, where a mistake can break the device.
-
-### Only some of it
-
-Every part can be left out or used alone: `cover`, `screens`, `sound`, `lights`, `keyboard`, `streamdeck`.
-
-```
-overnight start --keep sound                everything, but leave the sound on
-overnight start --only sound                just mute
-overnight start --only screens              just dim, no cover
-overnight start --only lights,keyboard      just the lights
-overnight settings keep=keyboard            leave the keyboard alone from now on
+```powershell
+overnight start --keep sound             # everything except muting
+overnight start --only screens           # only dim or turn off the screens
+overnight settings keep=keyboard         # never touch the keyboard lights
 ```
 
-Without the cover you can keep using the PC: keys and the mouse do not end the mode, so use `overnight stop`. Screens are then only dimmed, never turned off, and cards do not show.
+Without `cover` you can keep using the PC, and only `overnight stop` ends the mode.
 
-## Cards
+## If something looks wrong
 
-While it is dark, you can show things on any screen that is not turned off:
+Run `overnight stop`. It is safe to run at any time, even twice. The old values are saved before anything changes, so they survive a crash or power cut and are restored at the next sign-in.
 
-```
-overnight show clock
-overnight show task "Rendering the trailer" note="Scene 3 of 7"
-overnight show task note="Scene 4 of 7"
-overnight show progress "Render" --file render.log --match "(\d+)%"
-overnight hide task
-```
+If a screen stays dark, press its power button. For everything else, see [troubleshooting](docs/troubleshooting.md).
 
-`show` makes a card, or changes the one that is there. There are cards for tasks, progress, numbers, charts, bars, steps, logs, pictures, text, the time and the load of the PC, and they can follow a file or a command by themselves. `overnight cards` lists them, `overnight help show` explains the options, and `overnight preview` makes a picture of how it will look.
+## Documentation
 
-Place and size are automatic: cards are as large as possible and never overlap, and when more come, they move and shrink to make room. `--screen 2` puts a card on another screen. `overnight settings size=1.5` limits how large they all get (2 is the default, 1 can be read from a bed).
+- [How it works](docs/how-it-works.md): screens, lights, safety, resource use
+- [Cards](docs/cards.md): show progress on the dark screens
+- [Agents](docs/agents.md): Claude Code, other agents, several at once
+- [Troubleshooting](docs/troubleshooting.md): common problems, updating, uninstalling
+- [Contributing](CONTRIBUTING.md): report a bug or change the code
 
-Pictures are shown at half brightness; `opacity=1` shows them in full.
-
-`--run` runs the command you give it, again and again, with your rights. Only use commands you trust.
-
-## Several agents at once
-
-Each one starts and stops with its own name: `start --as NAME`, `stop --as NAME`. In Claude Code the session is the name, so nothing needs to be typed. It stays dark until the last name stops, and a lock or shutdown asked for by one waits for the others too. A name counts for 10 hours at most (`--hours N`, up to 48) and never after a restart, so a dead agent cannot hold it forever. Its cards go away with it.
-
-`stop` in your own terminal ends it for everyone. An agent needs `stop --all` for that.
-
-## What it costs
-
-Measured on one PC with two screens: the cover alone takes about 0.2% of one processor core and 24 MB. Cards are drawn by a second process that only runs while something changes. With one card changing every second, both together took about 2% of one core and 87 MB.
-
-## Good to know
-
-- Files are in `%LOCALAPPDATA%\Overnight`. `overnight.log` says what happened.
-- The covers and cards do not appear in screenshots and recordings.
-- Brightness and power go over DDC/CI, so built-in laptop screens only get the cover.
-- To remove it: run `overnight stop`, delete this folder, `%LOCALAPPDATA%\Overnight` and `%USERPROFILE%\.claude\skills\overnight`, and take the folder out of your PATH.
-
-## License
-
-[MIT](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) to change something.
+[MIT license](LICENSE)

@@ -1,10 +1,12 @@
 name: Something does not work
-description: A screen, the sound, a card or a command does something wrong
+description: A screen, the sound, a light, a card or a command does something wrong
 body:
   - type: textarea
-    attributes: { label: What happened, and what did you expect? }
+    attributes: { label: What did you expect, and what happened?, description: "Include the command you ran." }
     validations: { required: true }
   - type: input
-    attributes: { label: Screen model and connection, placeholder: "For example: Acer KG241Y S3, HDMI" }
+    attributes: { label: Windows version, placeholder: "For example: Windows 11 24H2" }
+  - type: input
+    attributes: { label: "Monitor or device model, and how it is connected", placeholder: "For example: monitor model, HDMI" }
   - type: textarea
-    attributes: { label: Log, description: "The last lines of %LOCALAPPDATA%\\Overnight\\overnight.log. Card texts and file paths can be in there, so check it first." }
+    attributes: { label: Log, description: "The last lines of %LOCALAPPDATA%\\Overnight\\overnight.log. Check them first: they can contain file paths and card text." }

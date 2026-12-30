@@ -1,40 +1,48 @@
 # Contributing
 
-Bug reports and pull requests are welcome. For a screen that behaves oddly, include its model, how it is connected, and `%LOCALAPPDATA%\Overnight\overnight.log`.
+Bug reports and pull requests are welcome.
 
-## Where things are
+## Report a bug
 
-| File | What it does |
-|---|---|
-| `core.cs` | The rules: what is saved, who is still working, when everything goes back |
-| `hardware.cs` | Screens, sound, sign-in, shutdown, lock, and a pretend PC for the tests |
-| `lights.cs` | Lights of the case, keyboard and Stream Deck. Open standards first |
-| `program.cs` | `start`, `stop`, `status`, the cover, the shutdown warning |
-| `cards.cs` | Cards: storing, updating from files and commands, filling in templates |
-| `layout.cs` | Cards: where they go and how large they are |
-| `draw.cs` | Cards: drawing them, in a separate process |
-| `help.cs` | Every command and option, the help texts, reading the command line |
-| `commands.cs` | `show`, `hide`, `preview`, `cards`, `settings` |
-| `components/` | The kinds of cards; see its [README](components/README.md) |
-| `skill/` | The Claude Code skill |
-
-`overnightw.exe` is the same program as `overnight.exe`, without a console window, for the parts that keep running.
+[Open an issue](https://github.com/Alexciao/overnight/issues). For a screen problem, include the monitor model, how it is connected, and the last lines of `%LOCALAPPDATA%\Overnight\overnight.log`. Check the log before posting: it can contain file paths and card text.
 
 ## Build and test
+
+Run `overnight stop` first, then:
 
 ```powershell
 .\build.ps1
 .\test.ps1
 ```
 
-The compiler that comes with Windows knows C# up to version 5, so newer syntax does not work. `test.ps1` runs the real commands against a pretend PC. It touches no real screen, sound, shutdown or lock.
+The build uses the compiler included with Windows, which supports C# 5 and nothing newer.
 
-## Rules that must hold
+The tests run the real commands against a simulated PC. They do not touch your screens or sound, and never lock or shut down.
 
-- Save first, then change. A second start never overwrites saved values.
-- A saved value is forgotten only when the device confirms it has it back.
-- Never write to the permanent memory of a device.
-- Restoring comes before everything. Nothing about cards may delay or break it.
+## Code map
+
+| File | Contents |
+|---|---|
+| `program.cs` | `start`, `stop`, `status`, the black cover, the shutdown countdown |
+| `core.cs` | Saved values, who is working, when everything is restored |
+| `hardware.cs` | Screens, sound, sign-in, lock, shutdown, and the simulated PC |
+| `lights.cs` | Case, keyboard and Stream Deck lights |
+| `commands.cs` | `show`, `hide`, `preview`, `cards`, `settings` |
+| `help.cs` | Command-line parsing and help text |
+| `cards.cs` | Card storage, live updates, templates |
+| `layout.cs` | Card position and size |
+| `draw.cs` | Card drawing, in its own process |
+| `components/` | One template per [kind of card](components/README.md) |
+| `skill/` | The Claude Code skill |
+
+`overnight.exe` is for terminals. `overnightw.exe` is the same program without a console window, used for background processes.
+
+## Rules every change must keep
+
+- Save a value before changing it. A second `start` never overwrites it.
+- Forget a saved value only after the device confirms it has it back.
+- Never write to a device's permanent memory.
+- Restoring comes first. Cards must never delay or break it.
+- `stop` is always safe: twice, after a crash, after a restart.
 - Cards never overlap.
-- `stop` is safe at any time: twice, after a crash, after a restart.
-- The mode costs next to nothing while nothing changes. Do not add work to the cover's timer.
+- Cost next to nothing while idle. Add no work to the cover's timer.

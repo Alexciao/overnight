@@ -1,8 +1,14 @@
-# Components
+# Card templates
 
-Every `.xaml` file in this folder is a kind of card: `task.xaml` is what `overnight show task` uses. This page is for changing the built-in ones or proposing a new one. Try a change with `overnight preview`.
+This page is for changing how cards look, or adding a new kind. To use cards, see [Cards](../docs/cards.md).
 
-A file holds the inside of a card, in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/), without `xmlns` lines or a background. It starts with a comment that says what it is, its fields and an example; `overnight help NAME` prints that, and `overnight cards` its first sentence.
+Each `.xaml` file here is one kind of card: `task.xaml` defines `overnight show task`. Check a change with `overnight preview`.
+
+## Write a template
+
+A template is the content of a card in [WPF XAML](https://learn.microsoft.com/dotnet/desktop/wpf/xaml/), without `xmlns` attributes or a background. It starts with a comment giving a description, the fields and an example. `overnight help KIND` prints that comment.
+
+For example, `ring.xaml`:
 
 ```xml
 <!-- A ring that gets thicker.
@@ -14,29 +20,42 @@ Example: overnight show ring "Load" 6 -->
 </StackPanel>
 ```
 
-## Filling in values
+## Placeholders
 
-- `{{name}}`: the field, or nothing
-- `{{name|text}}`: the field, or `text` if it is empty
-- `{{#if name}}...{{/if}}`: this part only if the field is filled
-- `{{#each items}}...{{/each}}`: this part once per item; items are separated by `|` or a new line
+| Syntax | Result |
+|---|---|
+| `{{name}}` | The field's value, or nothing |
+| `{{name\|fallback}}` | The value, or `fallback` if empty |
+| `{{#if name}}...{{/if}}` | Included only if the field has a value |
+| `{{#each items}}...{{/each}}` | Repeated for each item, separated by `\|` or new lines |
 
-Values are escaped, so any text is safe. A `TextBlock` that stays empty takes no space.
+Values are escaped, so any text is safe. An empty `TextBlock` takes no space.
 
-These are made for you:
+## Built-in values
 
-- `percent` and `rest`: `value` as a part of `max` (100 if not given), from 0 to 100. Good for the width of columns: `Width="{{percent}}*"`.
-- `points`, `low`, `high`: every `value` so far. `points` fits a `Polyline` with `Stretch="Fill"`.
-- `time`, `date`, `cpu`, `memory`, `gpu`: up to date by themselves.
-- `image`: a safe copy of the picture in the field `file`, for `<Image Source="{{image}}"/>`.
-- `toneColor`: the colour for the field `tone`.
-- Inside `each`: `item`; `mark` and `itemColor` for `[x]`, `[>]`, `[ ]` and `[!]`; `label`, `number`, `share` and `shareRest` for `label=12`.
+| Name | Value |
+|---|---|
+| `percent`, `rest` | `value` as a share of `max` (default 100), and the remainder. Use as column widths: `Width="{{percent}}*"` |
+| `points` | Every `value` so far, for a `Polyline` with `Stretch="Fill"` |
+| `low`, `high` | Smallest and largest `value` so far |
+| `time`, `date`, `cpu`, `memory`, `gpu` | Updated automatically |
+| `image` | A safe copy of the picture in `file`, for `<Image Source="{{image}}"/>` |
+| `toneColor` | The colour for `tone` |
 
-## Look
+Inside `each`:
 
-- Text styles: none (normal), `Big`, `Small`, `Mono`.
-- Brushes: `Text`, `Quiet`, `Track` (dark line), `Tone`.
-- Sizes are relative. The layout enlarges the whole card as far as there is room, so a small card with little text gets large. Normal text is 20.
-- Text wraps at a width of 760, or 540 if that makes everything larger. Give a card a fixed `Width` only if it needs one, for example for a bar.
-- The colours are soft because someone may sleep in the room. Avoid pure white, large bright areas and light backgrounds.
-- A card is a still picture that is drawn again when its values change. Animations do not play.
+| Name | Value |
+|---|---|
+| `item` | The item's text |
+| `mark`, `itemColor` | Symbol and colour for `[x]`, `[>]`, `[ ]`, `[!]` |
+| `label`, `number` | The two sides of `label=12` |
+| `share`, `shareRest` | The number as a share of the largest (or `max`), and the remainder |
+
+## Design
+
+- Text styles: the default (size 20), `Big`, `Small`, `Mono`.
+- Brushes: `Text`, `Quiet`, `Track`, `Tone`.
+- Sizes are relative: the whole card is scaled to fit the screen.
+- Text wraps at 760, or 540 if that lets everything be larger. Set a fixed `Width` only where needed, such as for a bar.
+- Someone may be asleep nearby. Avoid pure white, large bright areas and light backgrounds.
+- Cards are still images, redrawn when values change. Animations do not play.

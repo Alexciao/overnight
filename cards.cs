@@ -11,8 +11,9 @@ public class Card {
   public string File, Match, Run, Dir; public double Every;   // where a live card gets its values
   public long Created, Updated;                               // UTC ticks
   public string Key { get { return Owner + "\n" + Id; } }
-  public bool Alone { get { return Uses("time") || Uses("cpu") || Uses("memory") || Uses("gpu") || Uses("image"); } }   // changes without anyone updating it
+  public bool Alone { get { return Uses("time") || Uses("cpu") || Uses("memory") || Uses("gpu") || Uses("image") || Uses("limits"); } }   // changes without anyone updating it
   public bool Live { get { return File != null || Run != null; } }
+  static readonly Regex fixedWidth = new Regex("\\s(Min)?Width=\"\\d{3,}"); public bool Fixed { get { return fixedWidth.IsMatch(Regex.Replace(Template, "<o:[^>]*>", "")); } }   // a card with a set width keeps it
   // Takes also counts fields that reach the card under another name.
   public bool Takes(string field) { return Uses(field) || field == "add" && Uses("text") || field == "values" && Uses("points") || field == "value" && Uses("percent"); }
   public bool Uses(string field) { return Regex.IsMatch(Template, @"\{\{(#if\s+|#each\s+)?" + Regex.Escape(field) + @"(\||\}\})"); }
@@ -32,8 +33,11 @@ public class CardStore {
   public bool Any() { return Directory.Exists(Dir) && Directory.EnumerateFiles(Dir, "*.json").Any(); }
   public List<Card> All() {
     var r = new List<Card>(); if (!Directory.Exists(Dir)) return r;
-    foreach (var f in Directory.GetFiles(Dir, "*.json")) try { var c = json.Deserialize<Card>(ReadText(f)); if (c != null && c.Template != null) r.Add(c); } catch (Exception) { }
+    foreach (var f in Directory.GetFiles(Dir, "*.json")) try { var c = json.Deserialize<Card>(ReadText(f)); if (c != null && c.Template != null) { string t = Fresh(c.Component); if (t != null) c.Template = t; r.Add(c); } } catch (Exception) { }
     return r.OrderBy(c => c.Created).ToList(); }
+  // Cards that were shown before an update get the new design too.
+  static readonly Dictionary<string, string> designs = new Dictionary<string, string>();
+  static string Fresh(string kind) { lock (designs) { string t; if (kind == null || designs.TryGetValue(kind, out t)) return kind == null ? null : designs[kind]; var p = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "components", Path.GetFileName(kind) + ".xaml"); return designs[kind] = File.Exists(p) ? ReadText(p) : null; } }
   public Card Get(string owner, string id) { return All().FirstOrDefault(c => c.Owner == owner && c.Id == id); }
   public void Save(Card c) { Directory.CreateDirectory(Dir); WriteText(PathOf(c.Key), json.Serialize(c)); }
   public void Remove(Card c) { try { File.Delete(PathOf(c.Key)); } catch (IOException) { } }
@@ -84,11 +88,26 @@ public static class Source {
 }
 
 public static class Fill {
-  public static readonly string[] Own = { "percent", "rest", "points", "low", "high", "time", "date", "toneColor", "image", "cpu", "memory", "gpu", "item", "mark", "itemColor", "label", "number", "share", "shareRest" };
+  public static readonly string[] Own = { "percent", "rest", "shown", "limits", "limitsNote", "state", "left", "resets", "color", "points", "low", "high", "time", "date", "toneColor", "image", "cpu", "memory", "gpu", "item", "mark", "itemColor", "label", "number", "share", "shareRest" };
   public static string Tone(Card c) { string s; c.Fields.TryGetValue("tone", out s); return s == "good" ? "#7FB58A" : s == "warn" ? "#D0A45C" : s == "bad" ? "#D07A72" : "#7C9CC4"; }
   public static bool Number(string s, out double n) { return double.TryParse((s ?? "").Trim().TrimEnd('%').Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !double.IsNaN(n) && !double.IsInfinity(n); }
-  static readonly Regex Amount = new Regex(@"^\s*(.*?)\s*=\s*(-?[\d.,]+)\s*(\D*)$");   // label=12 min
+  static readonly Regex amount = new Regex(@"^\s*(.*?)\s*=\s*(-?[\d.,]+)\s*(\D*)$");   // label=12 min
+  static IEnumerable<string> Split(string s) { return (s ?? "").Split('\n', '|').Select(x => x.Trim()).Where(x => x != ""); }
+  public class Amount { public string Label, Number = ""; public double Share; }
+  public static List<Amount> Amounts(string list, string max) {
+    var l = Split(list).ToList(); double top = 0, q; foreach (var x in l) { var k = amount.Match(x); if (k.Success && Number(k.Groups[2].Value, out q)) top = Math.Max(top, Math.Abs(q)); } if (Number(max, out q) && q > 0) top = q; if (top == 0) top = 1;
+    return l.Select(x => { var a = amount.Match(x); double z; if (!a.Success || !Number(a.Groups[2].Value, out z)) return new Amount { Label = x }; string unit = a.Groups[3].Value;
+      return new Amount { Label = a.Groups[1].Value, Number = a.Groups[2].Value + (unit == "" || unit.StartsWith("%") ? "" : " ") + unit, Share = Math.Min(100, Math.Abs(z) / top * 100) }; }).ToList(); }
+  // [x] done, [>] or [60%] doing now, [ ] to do, [!] failed. "Text (60%)" is the same as "[60%] Text".
+  public class ListItem { public string Text, State; public double Percent; }
+  static readonly Regex part = new Regex(@"^\[\s*>?\s*(\d+(?:[.,]\d+)?)\s*%\s*\]\s*(.*)$"), sign = new Regex(@"^\[(.?)\]\s*(.*)$"), tail = new Regex(@"^(.*\S)\s*\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)$");
+  public static List<ListItem> Items(string list) { return Split(list).Select(x => { double p; var m = part.Match(x); if (m.Success && Number(m.Groups[1].Value, out p)) return Going(m.Groups[2].Value, p);
+      m = sign.Match(x); string b = m.Success ? m.Groups[1].Value.ToLowerInvariant() : null, text = m.Success ? m.Groups[2].Value : x; if (b != "x" && b != "!") { var t = tail.Match(text); if (t.Success && Number(t.Groups[2].Value, out p)) return Going(t.Groups[1].Value, p); }
+      return new ListItem { Text = text, State = b == "x" ? "done" : b == ">" ? "doing" : b == "!" ? "fail" : b == " " || b == "" ? "todo" : "plain" }; }).ToList(); }
+  static ListItem Going(string text, double p) { p = Math.Max(0, Math.Min(100, p)); return new ListItem { Text = text, State = p >= 100 ? "done" : "now", Percent = p }; }
   static string N(double d) { return d.ToString("0.###", CultureInfo.InvariantCulture); }
+
+  public static string Value(Card c) { string s; return c.Fields.TryGetValue("value", out s) && s != null ? s.Trim() : ""; }
 
   // The finished XAML of a card. "pictures" is a folder for copies of images, because WPF keeps the original file open and never looks again.
   public static string Xaml(Card c, string pictures) {
@@ -97,8 +116,9 @@ public static class Fill {
     v["toneColor"] = Tone(c);
     if (c.Uses("percent") || c.Uses("rest")) {
       c.Fields.TryGetValue("value", out s); if (!Number(string.IsNullOrEmpty(s) ? "0" : s, out value)) throw new Exception("value must be a number, not \"" + s + "\"");
-      if (!c.Fields.TryGetValue("max", out s) || !Number(s, out max) || max <= 0) max = 100;
-      double p = Math.Max(0, Math.Min(100, value / max * 100)); v["percent"] = N(Math.Floor(p)); v["rest"] = N(100 - Math.Floor(p)); }
+      if (!c.Fields.TryGetValue("max", out s) || !Number(s, out max) || max <= 0 || (s = Value(c)).EndsWith("%")) max = 100;   // "32%" is a percent, whatever max says
+      double p = Math.Max(0, Math.Min(100, value / max * 100)); v["percent"] = N(Math.Floor(p)); v["rest"] = N(100 - Math.Floor(p)); v["shown"] = N(Math.Floor(Math.Max(0, value / max * 100))); }   // more than 100% is shown as such: then value or max is wrong
+    if (c.Uses("limits")) Limits.Add(v);
     if (c.Uses("points")) { var h = c.History.Count > 1 ? c.History : new List<double> { 0, 0 }; v["points"] = string.Join(" ", h.Select((y, i) => N(i) + "," + N(-y))); }
     if (c.History.Count > 0) { v["low"] = N(c.History.Min()); v["high"] = N(c.History.Max()); }
     if (c.Uses("cpu") || c.Uses("memory") || c.Uses("gpu")) Pc.Add(v, c.Uses("gpu"));
@@ -106,10 +126,10 @@ public static class Fill {
       Directory.CreateDirectory(pictures); var copy = Path.Combine(pictures, "pic_" + (p.ToLowerInvariant() + File.GetLastWriteTimeUtc(p).Ticks).GetHashCode().ToString("x8") + Path.GetExtension(p)); if (!File.Exists(copy)) { File.Copy(p, copy); File.SetLastWriteTimeUtc(copy, DateTime.UtcNow); } v["image"] = copy; }
     var t = Regex.Replace(c.Template, @"<!--.*?-->", "", RegexOptions.Singleline);
     t = Regex.Replace(t, @"\{\{#each\s+(\w+)\}\}(.*?)\{\{/each\}\}", m => { string list; if (!v.TryGetValue(m.Groups[1].Value, out list) || list.Trim() == "") return "";
-      double top = list.Split('\n', '|').Select(x => { double q; var k = Amount.Match(x); return k.Success && Number(k.Groups[2].Value, out q) ? Math.Abs(q) : 0; }).Max(); if (c.Fields.TryGetValue("max", out s) && Number(s, out max) && max > 0) top = max; if (top == 0) top = 1;
-      return string.Concat(list.Split('\n', '|').Select(x => x.Trim()).Where(x => x != "").Select(x => { var w = new Dictionary<string, string>(v); var k = Regex.Match(x, @"^\[(.)\]\s*(.*)$"); string b = k.Success ? k.Groups[1].Value.ToLowerInvariant() : "";
-        var a = Amount.Match(x); double z; if (a.Success && Number(a.Groups[2].Value, out z)) { double share = Math.Min(100, Math.Abs(z) / top * 100); w["label"] = a.Groups[1].Value; w["number"] = a.Groups[2].Value + (a.Groups[3].Value == "" || a.Groups[3].Value.StartsWith("%") ? "" : " ") + a.Groups[3].Value; w["share"] = N(share); w["shareRest"] = N(100 - share); } else { w["label"] = x; w["share"] = "0"; w["shareRest"] = "100"; }
-        w["item"] = k.Success ? k.Groups[2].Value : x; w["mark"] = b == "x" ? "\u2713" : b == ">" ? "\u25B8" : b == "!" ? "!" : b == " " ? "\u25CB" : "\u2022"; w["itemColor"] = b == "x" ? "#7A7A7A" : b == ">" ? "#D8D8D8" : b == "!" ? "#D07A72" : "#A0A0A0"; return Blanks(m.Groups[2].Value, w); })); }, RegexOptions.Singleline);
+      if (m.Groups[1].Value == "limits") return string.Concat(list.Split('\n').Select(x => { var w = new Dictionary<string, string>(v); var k = x.Split('\t'); w["label"] = k[0]; w["left"] = k[1]; w["resets"] = k[2]; w["color"] = int.Parse(k[1]) <= 10 ? "#D07A72" : int.Parse(k[1]) <= 25 ? "#D0A45C" : "#7FB58A"; return Blanks(m.Groups[2].Value, w); }));
+      c.Fields.TryGetValue("max", out s); var items = Items(list);
+      return string.Concat(Amounts(list, s).Select((a, i) => { var w = new Dictionary<string, string>(v); string b = items[i].State; w["label"] = a.Label; w["number"] = a.Number; w["share"] = N(a.Share); w["shareRest"] = N(100 - a.Share); w["state"] = b; w["percent"] = N(items[i].Percent);
+        w["item"] = items[i].Text; w["mark"] = b == "done" ? "\u2713" : b == "doing" || b == "now" ? "\u25B8" : b == "fail" ? "!" : b == "todo" ? "\u25CB" : "\u2022"; w["itemColor"] = b == "done" ? "#7A7A7A" : b == "doing" || b == "now" ? "#D8D8D8" : b == "fail" ? "#D07A72" : "#A0A0A0"; return Blanks(m.Groups[2].Value, w); })); }, RegexOptions.Singleline);
     return Blanks(t, v); }
   static string Blanks(string t, Dictionary<string, string> v) {
     t = Regex.Replace(t, @"\{\{#if\s+(\w+)\}\}(.*?)\{\{/if\}\}", m => { string x; return v.TryGetValue(m.Groups[1].Value, out x) && x != "" ? m.Groups[2].Value : ""; }, RegexOptions.Singleline);
@@ -117,6 +137,22 @@ public static class Fill {
       x = Regex.Replace(x, @"[^\x09\x0A\x20-\uD7FF\uE000-\uFFFD\uD800-\uDFFF]", "");
       // In XAML a text that starts with { means something else, unless {} comes first.
       return m.Groups[1].Value + (m.Groups[1].Value != "" && x.StartsWith("{") ? "{}" : "") + System.Security.SecurityElement.Escape(x).Replace("\n", "&#10;").Replace("\t", "    "); }); }
+}
+
+// What is left of Claude's usage limits. T3 Code keeps the numbers in a file on this PC; only the four fields below are read, and nothing is sent or logged.
+public static class Limits {
+  public static string File = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".t3", "caches", "claudeAgent.json"); const string Needs = "Usage limits need T3 Code";
+  class Window { public string id; public double? usedPercent; public string resetsAt; } class Usage { public string checkedAt; public List<Window> windows; } class Whole { public Usage usageLimits; }
+  static bool Time(string s, out DateTime t) { return DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind | DateTimeStyles.AllowWhiteSpaces, out t); }
+  // One line for each limit: name, percent left, when it starts again. Null if there is nothing to show.
+  static string Read(out DateTime at) {
+    at = DateTime.MinValue; try { if (!System.IO.File.Exists(File)) return null; var u = new JavaScriptSerializer { MaxJsonLength = 20000000 }.Deserialize<Whole>(CardStore.ReadText(File)).usageLimits; if (!Time(u.checkedAt, out at)) return null; at = at.ToLocalTime();
+      var r = new List<string>(); foreach (var w in u.windows) { if (w.id == null || w.usedPercent == null) continue; DateTime reset; bool has = Time(w.resetsAt, out reset); reset = reset.ToLocalTime(); bool over = has && reset <= DateTime.Now; int left = over ? 100 : (int)Math.Floor(Math.Max(0, Math.Min(100, 100 - w.usedPercent.Value)));
+        string more = w.id.StartsWith("seven_day_") ? w.id.Substring(10).Replace('_', ' ') : null; if (more != null && left == 100) continue; string name = w.id == "five_hour" ? "5 h" : w.id == "seven_day" ? "Week" : more != null ? "Week " + more : null; if (name == null) continue;
+        r.Add(name + "\t" + left + "\t" + (!has || over ? "" : "until " + reset.ToString((reset - DateTime.Now).TotalHours < 20 ? "HH:mm" : "ddd HH:mm"))); }
+      return r.Count == 0 ? null : string.Join("\n", r); } catch (Exception) { return null; } }
+  public static string Trouble() { DateTime t; return Read(out t) != null ? null : Needs + ": there " + (System.IO.File.Exists(File) ? "are no Claude limits in " : "is no ") + File; }
+  public static void Add(Dictionary<string, string> v) { DateTime at; string l = Read(out at); if (l == null) v["limitsNote"] = Needs; else { v["limits"] = l; if ((DateTime.Now - at).TotalMinutes > 30) v["limitsNote"] = "checked " + at.ToString((DateTime.Now - at).TotalHours < 20 ? "HH:mm" : "ddd HH:mm"); } }
 }
 
 // Processor, memory and graphics card, for the "pc" card.

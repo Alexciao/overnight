@@ -31,6 +31,7 @@ static partial class Program {
     fake = o.ContainsKey("--fake"); if (fake && !o.ContainsKey("--dir")) return Usage("--fake needs --dir", verb);
     try {
       store = new Store(o.ContainsKey("--dir") ? Path.GetFullPath(o["--dir"]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Overnight"));
+      if (fake) { Limits.File = store.At("claudeAgent.json"); Places.FakeSizes = store.At("screens.txt"); }
       common = " --dir \"" + store.Dir + "\"" + (fake ? " --fake" : "");
       eng = new Engine(store, fake ? (IHardware)new FakeHardware(store) : new RealHardware(WExe() + " _recover" + (o.ContainsKey("--dir") ? common : "")));
       string who = Caller(o); bool all = o.ContainsKey("--all"); var set = new CardStore(store).Settings();

@@ -76,8 +76,10 @@ public class RealHardware : IHardware {
 }
 
 public static class Places {
+  public static string FakeSizes = "";   // tests: a file such as "1080x1920 2560x1440"
   // Screen 1 is the main one, the others follow from left to right.
   public static List<ScreenPlace> Now(bool fake) {
+    if (fake && File.Exists(FakeSizes)) { var sizes = File.ReadAllText(FakeSizes).Trim(); int x = 0, n = 0; return sizes.Split(' ').Select(s => { var p = s.Split('x').Select(int.Parse).ToArray(); var r = new ScreenPlace { Number = ++n, X = x, W = p[0], H = p[1], Id = "" + (char)('A' + n - 1) }; x += p[0]; return r; }).ToList(); }
     if (fake) return new List<ScreenPlace> { new ScreenPlace { Number = 1, W = 3440, H = 1440, Id = "A" }, new ScreenPlace { Number = 2, X = 3440, W = 1920, H = 1080, Id = "B" } };
     var l = Win.Screens().Select(s => new ScreenPlace { X = s.Value.L, Y = s.Value.T, W = s.Value.R - s.Value.L, H = s.Value.B - s.Value.T, Id = Win.StableId(s.Key, 0) }).OrderBy(s => s.X == 0 && s.Y == 0 ? 0 : 1).ThenBy(s => s.X).ThenBy(s => s.Y).ToList();
     for (int i = 0; i < l.Count; i++) l[i].Number = i + 1; return l; }

@@ -1,10 +1,6 @@
-<!-- Steps, with what is done. Marks: [x] done, [>] doing now, [ ] to do, [!] failed.
+<!-- Steps, with what is done. What is going on now is large, the rest smaller; what is done is only counted.
+Marks: [60%] doing now, with a ring; [>] doing now; [ ] to do; [x] done; [!] failed.
+A long list turns its pages by itself, so every item gets its turn.
 Fields: title, items (separated by a vertical bar)
-Example: overnight show list "Release" "[x] Build|[>] Test|[ ] Upload" -->
-<StackPanel HorizontalAlignment="Center">
-  <TextBlock Style="{StaticResource Small}" Text="{{title}}" TextAlignment="Left" Margin="0,0,0,4"/>
-  {{#each items}}<DockPanel Margin="0,2">
-    <TextBlock Width="28" Text="{{mark}}" Foreground="{{itemColor}}" TextAlignment="Left"/>
-    <TextBlock Text="{{item}}" Foreground="{{itemColor}}" TextAlignment="Left"/>
-  </DockPanel>{{/each}}
-</StackPanel>
+Example: overnight show list "Release" "[x] Build|[60%] Test|[ ] Upload" -->
+<o:Steps HorizontalAlignment="Left" Title="{{title}}" Items="{{items}}"/>

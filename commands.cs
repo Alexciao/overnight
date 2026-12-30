@@ -53,15 +53,18 @@ static partial class Program {
   static void Change(Card c, IEnumerable<string> words, Dictionary<string, string> o, List<string> notes, bool fresh) {
     var v = Fields(c, words, c.Live || o.ContainsKey("--file") || o.ContainsKey("--run")); foreach (var k in v.Keys) if (!c.Takes(k) && !new[] { "tone", "max", "lines", "file" }.Contains(k)) notes.Add("The card " + c.Component + " has no field " + k + ". See: overnight help " + c.Component);
     bool source = o.ContainsKey("--file") || o.ContainsKey("--run"); if (source || v.ContainsKey("file")) c.Dir = Environment.CurrentDirectory;
-    CardStore.Apply(c, v, DateTime.UtcNow); Options(c, o);
+    // A new source starts clean: what the old one said, such as max, means nothing for it. Only the title stays.
+    string was = c.File + "\n" + c.Run; Options(c, o); if (!fresh && source && was != c.File + "\n" + c.Run) { foreach (var k in c.Fields.Keys.Where(k => k != "title" && k != "file").ToList()) c.Fields.Remove(k); c.History.Clear(); }
+    CardStore.Apply(c, v, DateTime.UtcNow);
     if (c.Live && (fresh || source || o.ContainsKey("--match"))) try { DateTime when; CardStore.Apply(c, Source.Read(c, out when), when); } catch (Exception e) { notes.Add("No value yet: " + e.Message + ". It keeps trying."); }
-    Draw.Natural(Draw.Full(c, store.At("frames")), c); }
+    new Draw.Look(Draw.Full(c, store.At("frames")));
+    double have, most; string max; if (c.Uses("percent") && !Fill.Value(c).EndsWith("%") && Fill.Number(Fill.Value(c), out have) && have > (c.Fields.TryGetValue("max", out max) && Fill.Number(max, out most) && most > 0 ? most : 100)) notes.Add("The value " + Fill.Value(c) + " is more than the full amount, max=" + (string.IsNullOrEmpty(max) ? "100" : max) + ". Is one of them wrong?"); }
 
   // Lays out what is on the screens, the same way as the process that draws them.
-  static Dictionary<ScreenPlace, Plan> PlanAll(List<Card> cards, List<ScreenPlace> all, Dictionary<string, string> xaml) {
-    double size = new CardStore(store).Settings().Size; var r = new Dictionary<ScreenPlace, Plan>(); var natural = new Dictionary<string, Box[]>();
-    foreach (var c in cards) try { natural[c.Key] = Draw.Natural(xaml[c.Key] = Draw.Full(c, store.At("frames")), c); } catch (Exception) { }
-    foreach (var s in all) r[s] = Layouts.Solve(s, Draw.On(s, cards, all).Where(c => natural.ContainsKey(c.Key)).Select(c => new Item { Card = c, Natural = natural[c.Key] }).ToList(), size, null);
+  static Dictionary<ScreenPlace, Plan> PlanAll(List<Card> cards, List<ScreenPlace> all) {
+    double size = new CardStore(store).Settings().Size; var r = new Dictionary<ScreenPlace, Plan>(); var looks = new Dictionary<string, Draw.Look>();
+    foreach (var c in cards) try { looks[c.Key] = new Draw.Look(Draw.Full(c, store.At("frames"))); } catch (Exception) { }
+    foreach (var s in all) r[s] = Layouts.Solve(s, Draw.On(s, cards, all).Where(c => looks.ContainsKey(c.Key)).Select(c => new Item { Card = c, Look = looks[c.Key] }).ToList(), size, null);
     return r; }
   static IEnumerable<string> LayoutNotes(ScreenPlace s, Plan p) { return p.LeftOut.Select(x => "There is no room for " + x.Card.Id + " on screen " + s.Number + ", so it is not shown. Hide another card, or use another screen."); }
 
@@ -72,11 +75,11 @@ static partial class Program {
     // The name of a card that is there already changes it; anything else is a kind, and makes one.
     Card c = null; bool made = false; string id = o.ContainsKey("--id") ? o["--id"] : words[0], kind = words[0];
     cards.Locked(() => { c = cards.Get(who, id); if (c != null && (c.Component == kind || id == kind)) { Change(c, words.Skip(1), o, notes, false); }
-      else { c = MakeCard(who, words, o, notes); made = true; var others = cards.All().Where(x => x.Owner == who && x.Id != c.Id).ToList(); if (others.Count >= 8) throw new Exception("you already show 8 cards; hide one first"); int busy = others.Concat(new[] { c }).Count(x => !x.Uses("time")); if (busy > 3) notes.Add("You now show " + busy + " cards. Fewer cards are larger and easier to read."); }
+      else { c = MakeCard(who, words, o, notes); made = true; var others = cards.All().Where(x => x.Owner == who && x.Id != c.Id).ToList(); if (others.Count >= 8) throw new Exception("you already show 8 cards; hide one first"); int busy = others.Concat(new[] { c }).Count(x => !x.Uses("time")); if (busy > 3) notes.Add("You now show " + busy + " cards. Fewer cards are larger and easier to read."); if (c.Uses("limits") && Limits.Trouble() != null) throw new Exception(Limits.Trouble()); }
       cards.Save(c); return 0; });
     var all = ScreensNow(); var on = Draw.ScreensOf(c, all).ToList();
     if (!s.On || !store.IsHeld("cover.lock")) notes.Add("Overnight is off right now, so nobody sees this."); else if (!s.Has("cover")) notes.Add("The screens are not covered this time, so nobody sees the card."); else if (on.Any(p => p.Off)) notes.Add("Screen " + string.Join(", ", on.Where(p => p.Off).Select(p => p.Number)) + " is turned off, so nobody sees the card there." + (all.Any(p => !p.Off) ? " Use --screen " + all.First(p => !p.Off).Number + "." : ""));
-    if (made || o.Count > 0) try { foreach (var p in PlanAll(cards.All(), all, new Dictionary<string, string>())) if (on.Contains(p.Key)) notes.AddRange(LayoutNotes(p.Key, p.Value)); } catch (Exception e) { store.Log("layout notes: " + e.Message); }
+    if (made || o.Count > 0) try { foreach (var p in PlanAll(cards.All(), all)) if (on.Contains(p.Key)) notes.AddRange(LayoutNotes(p.Key, p.Value)); } catch (Exception e) { store.Log("layout notes: " + e.Message); }
     Console.WriteLine((made ? "Showing " : "Changed ") + c.Id + " (" + Where(c) + ")."); foreach (var n in notes) Console.WriteLine("Note: " + n); return 0; }
 
   static int HideCard(string who, List<string> words, bool all) {
@@ -87,9 +90,9 @@ static partial class Program {
 
   static int Preview(List<string> words, Dictionary<string, string> o) {
     var notes = new List<string>(); var list = words.Count > 0 ? new List<Card> { MakeCard("preview", words, o, notes) } : new CardStore(store).All(); if (list.Count == 0) throw new Exception("no cards are shown; name one to try, for example: overnight preview clock");
-    var all = ScreensNow(); var xaml = new Dictionary<string, string>(); var plans = PlanAll(list, all, xaml).Where(p => p.Value.Shown.Count + p.Value.LeftOut.Count > 0).ToList();
+    var all = ScreensNow(); var plans = PlanAll(list, all).Where(p => p.Value.Shown.Count + p.Value.LeftOut.Count > 0).ToList();
     foreach (var g in plans) { var s = g.Key; string file = o.ContainsKey("--out") ? Path.GetFullPath(o["--out"]) : store.At("preview.png"); if (plans.Count > 1) file = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file) + "-" + s.Number + ".png");
-      using (var b = new Bitmap(s.W, s.H)) { using (var d = Graphics.FromImage(b)) { d.Clear(Color.Black); foreach (var x in g.Value.Shown) { int w, h; using (var i = Image.FromStream(new MemoryStream(Draw.Png(xaml[x.Card.Key], x, out w, out h)))) d.DrawImage(i, (int)x.At.X, (int)x.At.Y, w, h); } } b.Save(file); }
+      using (var b = new Bitmap(s.W, s.H)) { using (var d = Graphics.FromImage(b)) { d.Clear(Color.Black); foreach (var x in g.Value.Shown) { int w, h; using (var i = Image.FromStream(new MemoryStream(((Draw.Look)x.Look).Png(x.Shape, x.K, 0, out w, out h)))) d.DrawImage(i, (int)x.At.X, (int)x.At.Y, w, h); } } b.Save(file); }
       Console.WriteLine("Screen " + s.Number + ": " + file); notes.AddRange(LayoutNotes(s, g.Value)); if (s.Off) notes.Add("Screen " + s.Number + " is turned off now."); }
     foreach (var n in notes) Console.WriteLine("Note: " + n); return 0; }
 

@@ -1,12 +1,12 @@
 # Runs the real commands against a pretend PC (fake.json). No screen, sound, shutdown or lock is touched.
-# Without -Part it runs its ten parts at the same time.
+# Without -Part it runs its eleven parts at the same time.
 param([int]$Part)
 $env:CLAUDE_CODE_SESSION_ID = $env:OVERNIGHT_AS = $null   # a person in a terminal, unless a test says otherwise
 if (-not $Part) {
-  $jobs = 1..10 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit ([math]::Min(10, [math]::Max(4, [Environment]::ProcessorCount))) { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
+  $jobs = 1..11 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit ([math]::Min(10, [math]::Max(4, [Environment]::ProcessorCount))) { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
   $all = $jobs | Receive-Job -Wait; $all | Where-Object { $_ -notmatch '^exit ' }
-  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 10) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
-  exit [int]($good -ne 10)
+  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 11) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
+  exit [int]($good -ne 11)
 }
 $exe = "$PSScriptRoot\overnight.exe"; $root = Join-Path ([IO.Path]::GetTempPath()) "overnight-test-$PID"; $script:n = 0; $script:bad = 0
 function New-Pc { $script:d = "$root\$((++$script:n))"; New-Item -ItemType Directory -Force $d | Out-Null
@@ -192,6 +192,33 @@ on show text First Second; $f2 = (Get-Card text).Fields; on show stat Match '2 -
 on show bars Time 'Intro=12|End=8'; $c1 = (Get-Card bars).Fields.items -eq 'Intro=12|End=8'; Set-Content "$d\b.log" "x`ny"; on show log Build --file "$d\b.log"; $c = (Get-Card log).Fields; Check '  items, and the title of a log' ($c1 -and $c.title -eq 'Build' -and $c.text -eq "x`ny")
 on show task a; on show task --id second b; on show second c; Check 'a second card of a kind, changed by its name' ((Get-Card second).Fields.text -eq 'c' -and (Get-Card task).Fields.text -eq 'a'); on hide nope; Check 'hiding a card that is not there: said' ($out -match 'no card nope.*Yours are'); on stop
 on start --dim; on stop; on settings dim=on; on start; Check 'settings dim=on' ((Get-Pc).Screens.A.Value -eq 0); on stop; on settings keep=sound,keyboard; $c1 = $out -match '(?m)^keep=sound,keyboard'; on settings keep=; Check 'settings: a list, as PowerShell passes it' ($c1 -and $out -match '(?m)^keep=\r?$'); on settings bla=1; Check 'an unknown setting is refused' ($code -eq 1)
+}
+
+if ($Part -eq 11) {
+# What goes where, and what must not move.
+function Get-Hash($p) { (Get-FileHash $p).Hash }
+function Set-Limits($used, $reset, $checked = 0) { $now = [DateTime]::UtcNow; @{ secret = 'x'; usageLimits = @{ checkedAt = $now.AddHours($checked).ToString('o'); windows = @(@{ id = 'five_hour'; usedPercent = $used; resetsAt = $(if ($null -ne $reset) { $now.AddHours($reset).ToString('o') }) }, @{ id = 'seven_day'; usedPercent = 30 }) } } | ConvertTo-Json -Depth 5 | Set-Content "$d\claudeAgent.json" }
+New-Pc; on start --as a; on show clock --as a; [void](Wait-For { (Get-Layout).Count -eq 1 }); $c = (Get-Layout)[0]
+Check 'the clock alone: in the middle, and large' ([math]::Abs($c.X + $c.W / 2 - 1720) -le 2 -and [math]::Abs($c.Y + $c.H / 2 - 720) -le 2 -and $c.H -gt 700)
+$many = '[x] Zero|[20%] First thing|[ ] ' + ((1..38 | ForEach-Object { "Thing number $_" }) -join '|[ ] ')
+on show progress Work 40 --as a; on show list Jobs $many --as a; [void](Wait-For { (Get-Layout).Count -eq 3 }); Start-Sleep 1; $l = Get-Layout; $bar = $l | Sort-Object W | Select-Object -Last 1
+Check 'a bar takes the bottom edge, from side to side' ($bar.W -gt 3200 -and $bar.Y + $bar.H -gt 1340 -and $bar.H -lt 400 -and -not (Test-Overlap))
+$place = { "$(Get-Layout | ForEach-Object { "$($_.X) $($_.Y) $($_.W) $($_.H)," })" }; $was = & $place; $files = "$($l.File)"; Check 'a long list turns its pages, all in the same place' ((Wait-For { "$((Get-Layout).File)" -ne $files }) -and (& $place) -eq $was)
+$files = "$((Get-Layout).File)"; on show list ($many -replace '20%', '70%' -replace '\[ \] Thing number 1\|', '[x] Thing number 1|') --as a; on show progress 41 --as a; [void](Wait-For { "$((Get-Layout).File)" -ne $files }); Start-Sleep 1; $x = (Get-Layout | ForEach-Object { "$($_.X) $($_.Y)" }) -join ','
+Check 'a ticked item and a new value move nothing' ($x -eq (($l | ForEach-Object { "$($_.X) $($_.Y)" }) -join ','))
+on hide --all --as a; Set-Limits 20 3; on show progress Work 40 --as a; on show usage --as a; [void](Wait-For { (Get-Layout).Count -eq 2 }); $l = Get-Layout | Sort-Object X
+Check 'usage: rings at the bottom left, the bar fills the rest of the row' ($code -eq 0 -and (Get-Layout).Count -eq 2 -and $l[0].X -lt 200 -and $l[1].X -gt $l[0].X + $l[0].W -and $l[1].X + $l[1].W -gt 3300 -and $l[1].Y + $l[1].H / 2 -gt $l[0].Y)
+$files = "$((Get-Layout).File)"; Set-Limits 60 3; Check '  it follows the file by itself' (Wait-For { "$((Get-Layout).File)" -ne $files })
+Set-Content "$d\claudeAgent.json" '{ broken'; on show progress 55 --as a; Check '  a broken file does not hurt the other cards' ((Wait-For { (Get-Card progress).Fields.value -eq '55' }) -and (Get-Layout).Count -eq 2)
+on hide usage --as a; on show usage --as a; $c1 = $code -eq 1 -and $out -match 'need T3 Code' -and -not (Get-Card usage); Remove-Item "$d\claudeAgent.json"; on show usage --as a; Check '  without a good file it is refused, with the reason' ($c1 -and $code -eq 1 -and $out -match 'need T3 Code' -and -not (Get-Card usage))
+$pic = { param($n) on preview usage --out "$d\u$n.png"; Get-Hash "$d\u$n.png" }; Set-Limits 90 -1; $a = & $pic 1; Set-Limits 0 $null; $b = & $pic 2; Set-Limits 90 $null; $e = & $pic 3; Set-Limits 0 $null -5; $f2 = & $pic 4
+Check '  after its reset a limit is full again; old numbers say when they were checked' ($a -eq $b -and $b -ne $e -and $b -ne $f2); Check '  nothing else of that file is kept' (-not (Select-String -Path "$d\cards\*.json", "$d\overnight.log" -Pattern secret))
+$pic = { param($n, $items) on preview list T $items --out "$d\l$n.png"; Get-Hash "$d\l$n.png" }; $a = & $pic 1 '[60%] One|[ ] Two'; $b = & $pic 2 '[>] One (60%)|[ ] Two'; $c = & $pic 3 'One (60%)|[ ] Two'; $e = & $pic 4 '[>] One|[ ] Two'
+Check 'a percent in a list: three ways to write it, one ring' ($a -eq $b -and $a -eq $c -and $a -ne $e)
+on show progress --id p Old 9 max=18 note=n --as a; on show p 32 --as a; Check 'a value above max: said' ($out -match 'more than the full amount, max=18'); on show p --run 'echo 32' --as a; $c = (Get-Card p).Fields
+Check 'a new command starts clean: max of the old one is gone, the title stays' ($c.value -eq '32' -and -not $c.max -and -not $c.note -and $c.title -eq 'Old' -and $out -notmatch 'more than'); on stop --as a
+New-Pc; Set-Content "$d\screens.txt" '1080x1920 2560x1440'; on start --as a; on show list Jobs $many --screen all --as a; on show clock --screen all --as a; on show progress Work 40 --screen all --as a; [void](Wait-For { (Get-Layout).Count -eq 6 }); $l = Get-Layout
+Check 'other screens, one of them upright: nothing overlaps or sticks out' ($l.Count -eq 6 -and -not (Test-Overlap) -and -not @($l | Where-Object { $_.X -lt 0 -or $_.X + $_.W -gt 3640 -or $_.Y + $_.H -gt 1920 -or ($_.X -lt 1080 -and $_.X + $_.W -gt 1080) })); on stop --as a
 }
 Remove-Item $root -Recurse -Force -EA SilentlyContinue
 exit [int]($bad -gt 0)

@@ -38,7 +38,8 @@ static partial class Program {
       switch (verb) {
         case "start": return Start(who ?? "you", hours, o.ContainsKey("--dim") || set.Dim ? "dim" : null, o.ContainsKey("--only") ? parts : Engine.Parts.Except(parts).Except(set.Skip).ToList());
         case "stop": return Stop(all ? null : who, o.ContainsKey("--shutdown") ? "shutdown" : o.ContainsKey("--lock") ? "lock" : null, o.ContainsKey("--dry-run"));
-        case "status": return Status();
+        case "status": return o.ContainsKey("--json") ? StatusJson(who ?? "you") : Status();
+        case "apply": case "patch": return ApplyState(who ?? "you", words, verb == "patch", o.ContainsKey("--dry-run"));
         case "show": return ShowCard(who ?? "you", words, o);
         case "hide": return HideCard(who, words, all);
         case "preview": return Preview(words, o);
@@ -64,7 +65,7 @@ static partial class Program {
     return store.Locked(() => {
       var s = store.Load(); eng.DropDeadHolds(s); if (s.Holds.Count == 0) s.Ending = null;   // an old wish to shut down must not come true another night
       DropCards(s.Holds.Keys.Concat(new[] { who }));
-      bool had = s.Holds.ContainsKey(who); s.Holds[who] = new Hold { Session = eng.Hw.Session(), UntilUtcTicks = DateTime.UtcNow.AddHours(hours).Ticks };
+      Hold was; bool had = s.Holds.TryGetValue(who, out was); s.Holds[who] = new Hold { AtEnd = had ? was.AtEnd : null, Session = eng.Hw.Session(), UntilUtcTicks = DateTime.UtcNow.AddHours(hours).Ticks };
       bool active = s.On && s.Run != null && store.IsHeld("cover.lock");
       if (active) { store.Save(s); store.Log("start for " + who + ", already on"); Console.WriteLine((had ? "Already on for " : "Already on. It now also waits for ") + Short(who) + "." + (mode != s.Mode || !Engine.Parts.All(p => s.Has(p) == parts.Contains(p)) ? " It keeps the parts and options it was started with." : "")); return 0; }
       s.On = true; s.Mode = mode; s.Parts = parts; s.Run = Guid.NewGuid().ToString("N"); store.Log("start for " + who);
@@ -86,7 +87,7 @@ static partial class Program {
     store.Locked(() => {
       var s = store.Load(); eng.DropDeadHolds(s);
       if (who == null) { others = string.Join(", ", s.Holds.Keys.Where(k => k != "you").Select(Short)); s.Holds.Clear(); s.Ending = null; then = end; }
-      else { bool mine = s.Holds.Remove(who); if (s.Holds.Count > 0) { if (end != null && s.Ending != "shutdown" && !dry) s.Ending = end; store.Save(s); store.Log("stop for " + who + ", others still work"); DropCards(s.Holds.Keys); others = string.Join(", ", s.Holds.Keys.Select(Short)); then = s.Ending; return 0; }
+      else { Hold own; if (end == null && s.Holds.TryGetValue(who, out own)) end = own.AtEnd; bool mine = s.Holds.Remove(who); if (s.Holds.Count > 0) { if (end != null && s.Ending != "shutdown" && !dry) s.Ending = end; store.Save(s); store.Log("stop for " + who + ", others still work"); DropCards(s.Holds.Keys); others = string.Join(", ", s.Holds.Keys.Select(Short)); then = s.Ending; return 0; }
         then = end == "shutdown" || (mine && s.Ending == "shutdown") ? "shutdown" : end ?? (mine ? s.Ending : null); s.Ending = null; }
       if (s.On || s.AnythingSaved) left = eng.End(s, "stop for " + (who ?? "all")); else { left = new List<string>(); store.Save(s); }
       DropCards(s.Holds.Keys);

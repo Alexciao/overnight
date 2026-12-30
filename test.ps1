@@ -1,12 +1,12 @@
 # Runs the real commands against a pretend PC (fake.json). No screen, sound, shutdown or lock is touched.
-# Without -Part it runs its eleven parts at the same time.
+# Without -Part it runs its twelve parts at the same time.
 param([int]$Part)
 $env:CLAUDE_CODE_SESSION_ID = $env:OVERNIGHT_AS = $null   # a person in a terminal, unless a test says otherwise
 if (-not $Part) {
-  $jobs = 1..11 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit ([math]::Min(10, [math]::Max(4, [Environment]::ProcessorCount))) { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
+  $jobs = 1..12 | ForEach-Object { $i = $_; Start-ThreadJob -ThrottleLimit ([math]::Min(10, [math]::Max(4, [Environment]::ProcessorCount))) { pwsh -NoProfile -File $using:PSCommandPath -Part $using:i; "exit $LASTEXITCODE" } }
   $all = $jobs | Receive-Job -Wait; $all | Where-Object { $_ -notmatch '^exit ' }
-  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 11) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
-  exit [int]($good -ne 11)
+  $good = @($all | Where-Object { $_ -eq 'exit 0' }).Count; "`n$(if ($good -eq 12) { 'all passed' } else { 'NOT all passed' }): $(@($all | Where-Object { $_ -match '^ok' }).Count) checks ok, $(@($all | Where-Object { $_ -match '^FAIL' }).Count) failed"
+  exit [int]($good -ne 12)
 }
 $exe = "$PSScriptRoot\overnight.exe"; $root = Join-Path ([IO.Path]::GetTempPath()) "overnight-test-$PID"; $script:n = 0; $script:bad = 0
 function New-Pc { $script:d = "$root\$((++$script:n))"; New-Item -ItemType Directory -Force $d | Out-Null
@@ -179,8 +179,8 @@ on stop; New-Pc; Edit-Pc { $p.Screens.A.CanOff = $true }; on start --as a; on sh
 }
 if ($Part -eq 10) {
 # The command line.
-on; Check 'no command: the help' ($code -eq 1 -or $out -match 'overnight start'); $r = foreach ($h in 'start', 'stop', 'status', 'show', 'hide', 'preview', 'cards', 'settings', 'agents', 'progress', 'clock') { $t = (& $exe help $h) -join "`n"; if ($LASTEXITCODE -or $t.Length -lt 40) { $h } }; Check 'help exists for every command and card' (-not $r)
-$long = foreach ($h in '', 'start', 'stop', 'show', 'settings', 'agents') { & $exe help $h | Where-Object { $_.Length -gt 96 } }; Check 'help fits in a normal window' (-not $long)
+on; Check 'no command: the help' ($code -eq 1 -or $out -match 'overnight start'); $r = foreach ($h in 'start', 'stop', 'status', 'show', 'hide', 'preview', 'cards', 'settings', 'agents', 'apply', 'patch', 'progress', 'clock') { $t = (& $exe help $h) -join "`n"; if ($LASTEXITCODE -or $t.Length -lt 40) { $h } }; Check 'help exists for every command and card' (-not $r)
+$long = foreach ($h in '', 'start', 'stop', 'show', 'apply', 'patch', 'settings', 'agents') { & $exe help $h | Where-Object { $_.Length -gt 96 } }; Check 'help fits in a normal window' (-not $long)
 $t = (& $exe stop --help) -join "`n"; Check '--help after a command' ($t -match 'overnight stop -')
 New-Pc; on stopp; Check 'a mistyped command: a guess' ($code -eq 1 -and $out -match 'Did you mean stop'); on start --hous 3; $c1 = $out -match 'Did you mean --hours'; on start --keep sond; $c2 = $out -match 'Did you mean sound'; on start sound; $c3 = $out -match '--only sound or --keep sound'; on stop --keep sound; Check 'a mistyped option or part: a guess, and nothing happens' ($c1 -and $c2 -and $c3 -and $out -match 'it is for start' -and (Test-Normal) -and -not (Test-Cover))
 $env:CLAUDE_CODE_SESSION_ID = '11111111-2222-3333-4444-555555555555'; on start --as other; on start; on show task mine; Check 'an agent is known by its session' ($code -eq 0 -and (Get-Card task).Owner -eq $env:CLAUDE_CODE_SESSION_ID); on hide --all --as other; $c1 = [bool](Get-Card task)
@@ -219,6 +219,31 @@ on show progress --id p Old 9 max=18 note=n --as a; on show p 32 --as a; Check '
 Check 'a new command starts clean: max of the old one is gone, the title stays' ($c.value -eq '32' -and -not $c.max -and -not $c.note -and $c.title -eq 'Old' -and $out -notmatch 'more than'); on stop --as a
 New-Pc; Set-Content "$d\screens.txt" '1080x1920 2560x1440'; on start --as a; on show list Jobs $many --screen all --as a; on show clock --screen all --as a; on show progress Work 40 --screen all --as a; [void](Wait-For { (Get-Layout).Count -eq 6 }); $l = Get-Layout
 Check 'other screens, one of them upright: nothing overlaps or sticks out' ($l.Count -eq 6 -and -not (Test-Overlap) -and -not @($l | Where-Object { $_.X -lt 0 -or $_.X + $_.W -gt 3640 -or $_.Y + $_.H -gt 1920 -or ($_.X -lt 1080 -and $_.X + $_.W -gt 1080) })); on stop --as a
+}
+
+if ($Part -eq 12) {
+# The whole state as JSON.
+function Send($verb, $json, $who = 'a') { Set-Content "$d\s.json" $json; on $verb "$d\s.json" --as $who }
+function Get-State($who = 'a') { on status --json --as $who; $script:out | ConvertFrom-Json -AsHashtable }
+function Get-Files { "$(Get-ChildItem "$d\cards\*.json" | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks)" })" }
+$all = '{"hours": 5, "atEnd": "lock", "dim": true, "cards": {"list": {"title": "To do", "items": ["[x] A", "[60%] B"]}, "progress": {"title": "Work", "value": 9, "max": 18, "note": "n"}, "clock": {"screen": 2}, "live": {"kind": "stat", "run": "echo 7", "every": 600, "title": "Seven"}}}'
+New-Pc; Send patch '{"hours": 4}'; Check 'patch before a start is refused' ($code -eq 1 -and $out -match 'has not started'); Send apply $all
+Check 'apply starts, with all cards' ($code -eq 0 -and (Test-Dark) -and (Test-Cover) -and (Get-Card progress).Fields.max -eq '18' -and (Get-Card clock).Screen -eq '2' -and (Get-Card live).Fields.value -eq '7' -and (Get-Card list).Fields.items -eq "[x] A`n[60%] B")
+Start-Sleep 3; $f0 = Get-Files; Send apply $all; $c1 = $out -match 'Nothing to change'; Check 'the same file twice changes nothing' ($c1 -and (Get-Files) -eq $f0)
+on status --json --as a; $j = $out; Send apply $j; Check 'status --json can be sent back: nothing changes' ($out -match 'Nothing to change' -and (Get-Files) -eq $f0 -and $j -match '"atEnd": "lock"' -and $j -notmatch '"value": "7"')
+Send patch '{"cards": {"progress": {"value": 12}}}'; $c = (Get-Card progress).Fields; Check 'patch: one field changes, all else stays' ($out -match 'Done: changed progress\.' -and $c.value -eq '12' -and $c.max -eq '18' -and $c.title -eq 'Work' -and (Get-State).atEnd -eq 'lock' -and (Get-State).cards.Count -eq 4)
+Send patch '{"cards": {"progress": {"note": null}, "clock": null, "pc": {}}}'; Check '  null removes a field or a card, a new name adds one' (-not (Get-Card progress).Fields.ContainsKey('note') -and -not (Get-Card clock) -and (Get-Card pc))
+Send patch '{"cards": {"progress": {"run": "echo 32", "every": 600}}}'; $c = (Get-Card progress).Fields; Check '  a new source clears the old fields' ($c.value -eq '32' -and -not $c.max -and $c.title -eq 'Work')
+on start --as b; on show task mine --as b; Start-Sleep 3; $f0 = Get-Files; $s0 = Get-State | ConvertTo-Json -Depth 5
+$wrongs = [ordered]@{ '{"cards": {"clock": {}, "lst": {}}}' = 'cards\.lst: "lst" is not a kind of card\. Kinds: .*list'; '{"cards": {"pc": {}, "list": {"tilte": "x"}}}' = 'cards\.list\.tilte: there is no such field.*title'; '{"hours": 90}' = 'hours: must be'; '{"atEnd": "off", "cards": {}}' = 'atEnd: "off".*nothing, lock, shutdown'; '{"screens": {}}' = 'screens: there is no such key.*cards'; '{"cards": {"list": {}, "progress": {"value": "abc"}}}' = 'cards\.progress: value must be a number'; '{"cards": {"clock": {"screen": 9}}}' = 'cards\.clock: there is no screen 9'; '{"cards": ' = 'not valid JSON'; '{"cards": {"gone": 5}}' = 'cards\.gone: must be an object' }
+$miss = foreach ($v in 'apply', 'patch') { foreach ($k in $wrongs.Keys) { Send $v $k; if ($code -ne 1 -or $out -notmatch $wrongs[$k]) { "$v $k $out" } } }; Send patch '{"cards": {"nope": null}}'; if ($code -ne 1 -or $out -notmatch 'cards\.nope: you show no such card') { $miss += 'null' }
+if ($miss) { $miss }; Check 'bad input names the place, and changes nothing' (-not $miss -and (Get-Files) -eq $f0 -and ((Get-State | ConvertTo-Json -Depth 5) -replace '"hours":[^,]*') -eq ($s0 -replace '"hours":[^,]*'))
+Set-Content "$d\s.json" '{"cards": {"progress": {"value": 1}}}'; $f0 = Get-Files; on apply "$d\s.json" --dry-run --as a; Check 'dry run: said, not done' ($out -match 'Would do: .*removed list' -and (Get-Files) -eq $f0)
+Send apply '{"cards": {"progress": {"value": 1}}}'; $c = Get-Card progress; Check 'apply leaves no old field, source or card' ($c.Fields.Count -eq 1 -and -not $c.Run -and -not (Get-Card list) -and (Get-State).cards.Count -eq 1)
+Check 'the cards and the end of another one are left alone' ((Get-Card task).Owner -eq 'b' -and (Get-State b).atEnd -eq 'nothing' -and (Get-State b).cards.Count -eq 1)
+$script:out = ('{"atEnd": "nothing"}' | & $exe patch - --as a --dir $d --fake) -join "`n"; Check 'standard input' ($out -match 'Done: atEnd' -and (Get-State).atEnd -eq 'nothing')
+Send patch '{"atEnd": "shutdown"}'; on start --as a; on stop --as a; $c1 = $out -match 'last one stops: shutdown' -and (Test-Dark); on stop --as b --dry-run; Check 'atEnd waits for the stop, and for the others' ($c1 -and $out -match 'would shut down' -and (Test-Normal))
+New-Pc; on start --as a; Set-Content "$d\touch" x; [void](Wait-For { Test-Normal }); [void](Wait-For { -not (Test-Cover) }); Send apply '{"cards": {"clock": {}}}'; Check 'you are back: apply does not make it dark again' ($out -match 'is off right now' -and (Test-Normal) -and -not (Test-Cover)); on stop --as a
 }
 Remove-Item $root -Recurse -Force -EA SilentlyContinue
 exit [int]($bad -gt 0)

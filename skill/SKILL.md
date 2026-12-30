@@ -22,7 +22,7 @@ overnight start
 
 Run it before the work, once. If the shell does not find it: `<OVERNIGHT_EXE>`
 
-The answer must say `On for session ...`. If it says `On for you`, add `--as ${CLAUDE_SESSION_ID}` to this and every later `start`, `show`, `hide` and `stop`, or you would end the mode for other agents too.
+The answer must say `On for session ...`. If it says `On for you`, add `--as ${CLAUDE_SESSION_ID}` to this and every later `start`, `apply`, `patch`, `show`, `hide` and `stop`, or you would end the mode for other agents too.
 
 Only if it applies:
 
@@ -33,16 +33,26 @@ If it fails, do the work anyway and say so in the report.
 
 ## 2. Show the time and the job
 
-```
-overnight show clock
-overnight show task "Rendering the trailer" note="Scene 3 of 7"
+Write a file, for example `state.json` in a temporary folder, and apply it:
+
+```json
+{"cards": {
+  "clock": {},
+  "task": {"text": "Rendering the trailer", "note": "Scene 3 of 7"}
+}}
 ```
 
-Later, change only what changed:
+```
+overnight apply state.json
+```
+
+Your cards become exactly these. Later, send only what changed, as a file or to standard input with `-`:
 
 ```
-overnight show task note="Scene 4 of 7"
+echo '{"cards": {"task": {"note": "Scene 4 of 7"}}}' | overnight patch -
 ```
+
+`patch` leaves all else as it is; `null` removes a field or a card. Use `apply` to set up the screens and `patch` for small updates. Set `atEnd` only if the user asked for that ending. For one quick change, `overnight show task note="Scene 4 of 7"` does the same.
 
 Cards are placed and sized automatically, so the user can read them from across the room. Do not shorten lists or arrange anything yourself. Fewer cards are larger.
 

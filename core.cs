@@ -6,7 +6,7 @@ using System.Web.Script.Serialization;
 public class SavedScreen { public string Name; public int Value; public bool Off; }   // Off: we turned it off, not only dimmed it
 public class SavedSound { public string Name; public bool Muted; public float Volume; }
 public class SavedLight { public string Name, Value; }
-public class Hold { public string Session; public long UntilUtcTicks; }
+public class Hold { public string Session; public long UntilUtcTicks; public string AtEnd; }   // AtEnd: "lock" or "shutdown", for this one's next stop
 public class State {
   public bool On;             // the mode should be on
   public string Run;          // which cover process belongs to this night

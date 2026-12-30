@@ -30,6 +30,8 @@ overnight stop --as builder
 
 Claude Code sessions are named automatically.
 
+An agent can also set its time limit, ending and cards [from one JSON file](cards.md#everything-at-once-from-json). It changes only its own part.
+
 ## Several agents at once
 
 - The PC stays dark until the last agent stops.

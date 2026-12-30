@@ -28,6 +28,7 @@ The tests run the real commands against a simulated PC. They do not touch your s
 | `hardware.cs` | Screens, sound, sign-in, lock, shutdown, and the simulated PC |
 | `lights.cs` | Case, keyboard and Stream Deck lights |
 | `commands.cs` | `show`, `hide`, `preview`, `cards`, `settings` |
+| `apply.cs` | `apply`, `patch`, `status --json` |
 | `help.cs` | Command-line parsing and help text |
 | `cards.cs` | Card storage, live updates, templates |
 | `layout.cs` | Card position and size |

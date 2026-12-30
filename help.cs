@@ -7,13 +7,14 @@ static partial class Program {
   static readonly Dictionary<string, string[]> Commands = new Dictionary<string, string[]> {
     { "start", new[] { "--only=", "--keep=", "--dim", "--hours=", "--as=" } },
     { "stop", new[] { "--lock", "--shutdown", "--dry-run", "--as=", "--all" } },
-    { "status", new string[0] },
+    { "status", new[] { "--json", "--as=" } },
+    { "apply", new[] { "--dry-run", "--as=" } }, { "patch", new[] { "--dry-run", "--as=" } },
     { "show", CardOptions.Concat(new[] { "--as=" }).ToArray() },
     { "hide", new[] { "--all", "--as=" } },
     { "preview", CardOptions.Concat(new[] { "--out=" }).ToArray() },
     { "cards", new string[0] }, { "settings", new string[0] }, { "help", new string[0] },
     { "_cover", new[] { "--night=" } }, { "_panel", new[] { "--night=" } }, { "_recover", new string[0] }, { "_shutdown", new[] { "--seconds=", "--dry-run" } } };
-  static readonly string[] TakesWords = { "show", "hide", "preview", "settings", "help" };
+  static readonly string[] TakesWords = { "show", "hide", "apply", "patch", "preview", "settings", "help" };
 
   static readonly Dictionary<string, string> Topics = new Dictionary<string, string> {
 { "", @"overnight - lets this PC work through the night behind dark, silent screens
@@ -38,7 +39,7 @@ Show something on the dark screens
   overnight hide progress
 
 More help
-  overnight help start | stop | show | settings | agents
+  overnight help start | stop | show | apply | settings | agents
   overnight cards                    every kind of card you can show
   overnight help progress            one kind of card, with an example" },
 { "start", @"overnight start - make the PC dark and silent
@@ -80,7 +81,60 @@ put back is named, and tried again at the next stop and the next sign-in." },
 { "status", @"overnight status - what is dark now, and who is working
 
 Lists who is working, the cards on the screens, and every screen, sound device
-and light with its value now and the value it will get back." },
+and light with its value now and the value it will get back.
+
+  --json         only your own part, in the shape that overnight apply reads
+  --as NAME      whose part; see: overnight help agents" },
+{ "apply", @"overnight apply - set everything at once from JSON
+
+  overnight apply state.json         or: overnight apply -   (standard input)
+  overnight status --json            the same shape, with how things are now
+
+A complete example
+  {
+    ""hours"": 10,
+    ""atEnd"": ""nothing"",
+    ""dim"": true,
+    ""keep"": [""streamdeck""],
+    ""cards"": {
+      ""list"": { ""title"": ""To do"", ""items"": [""[x] Build"", ""[60%] Test"", ""[ ] Upload""] },
+      ""progress"": { ""title"": ""Render"", ""file"": ""render.log"", ""match"": ""(\\d+)%"" },
+      ""clock"": { ""screen"": 2 },
+      ""notes"": { ""kind"": ""text"", ""text"": ""Back at 8"" }
+    }
+  }
+
+A part you name becomes exactly that: with cards, yours are these and no others, with
+no old fields left. A part you leave out stays as it is. The same file twice changes
+nothing. All of it is checked first; if anything is wrong, nothing changes.
+
+  hours          stop by itself after this many hours from now
+  atEnd          nothing, lock or shutdown: what your next overnight stop does
+  dim            true or false     } as for overnight start; they count only
+  keep, only     lists of parts    } when the dark mode begins
+  cards          a name for each card. Without kind, the name is the kind.
+                 Fields as in overnight help KIND, and screen, run, file, match, every;
+                 dir is the folder for run and file (this one if not given)
+
+It starts the dark mode if you have not started yet. It touches only your own part.
+  --dry-run      only say what would change
+  --as NAME      who you are; see: overnight help agents
+
+To change one thing and leave the rest: overnight help patch" },
+{ "patch", @"overnight patch - change only what you name, from JSON
+
+  overnight patch change.json        or: overnight patch -   (standard input)
+
+  { ""cards"": { ""progress"": { ""value"": 40 } } }       one field, all else stays
+  { ""cards"": { ""progress"": { ""note"": null } } }      without this field
+  { ""cards"": { ""progress"": null } }                  without this card
+  { ""cards"": { ""usage"": {} } }                       one more card
+  { ""atEnd"": ""lock"" }                              also hours
+
+The shape is that of overnight apply, and it is checked in the same way. A new run,
+file or kind clears the old fields of that card, except the title for run and file.
+  --dry-run      only say what would change
+  --as NAME      who you are; see: overnight help agents" },
 { "show", @"overnight show - put a card on the dark screens, or change one
 
   overnight show task ""Rendering the trailer"" note=""Scene 3 of 7""

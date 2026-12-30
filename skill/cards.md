@@ -2,6 +2,8 @@
 
 `overnight cards` lists every kind, `overnight help KIND` its fields, `overnight help show` every option.
 
+In JSON for `apply` and `patch`, a card has the same fields: `overnight show progress "Render" 420 max=1000 --screen 2` is `{"cards": {"progress": {"title": "Render", "value": 420, "max": 1000, "screen": 2}}}`. `items` can be a list of texts. `run`, `file`, `match` and `every` are keys too. `overnight help apply` has all of it.
+
 ## Pick the kind
 
 - what you are doing: `overnight show task "Rendering" note="Scene 3 of 7"`

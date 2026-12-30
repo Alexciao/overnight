@@ -54,7 +54,8 @@ static partial class Program {
     var v = Fields(c, words, c.Live || o.ContainsKey("--file") || o.ContainsKey("--run")); foreach (var k in v.Keys) if (!c.Takes(k) && !new[] { "tone", "max", "lines", "file" }.Contains(k)) notes.Add("The card " + c.Component + " has no field " + k + ". See: overnight help " + c.Component);
     bool source = o.ContainsKey("--file") || o.ContainsKey("--run"); if (source || v.ContainsKey("file")) c.Dir = Environment.CurrentDirectory;
     // A new source starts clean: what the old one said, such as max, means nothing for it. Only the title stays.
-    string was = c.File + "\n" + c.Run; Options(c, o); if (!fresh && source && was != c.File + "\n" + c.Run) { foreach (var k in c.Fields.Keys.Where(k => k != "title" && k != "file").ToList()) c.Fields.Remove(k); c.History.Clear(); }
+    string was = c.File + "\n" + c.Run; Options(c, o); if (!fresh && source && was != c.File + "\n" + c.Run) { foreach (var k in c.Fields.Keys.Where(k => k != "title" && k != "file").ToList()) c.Fields.Remove(k); c.History.Clear(); if (c.Given != null) foreach (var k in c.Given.Keys.Where(k => k != "title").ToList()) c.Given.Remove(k); }
+    if (c.Given == null) c.Given = fresh || c.Live && source ? new Dictionary<string, string>() : new Dictionary<string, string>(c.Fields); foreach (var f in v) c.Given[f.Key] = f.Value;
     CardStore.Apply(c, v, DateTime.UtcNow);
     if (c.Live && (fresh || source || o.ContainsKey("--match"))) try { DateTime when; CardStore.Apply(c, Source.Read(c, out when), when); } catch (Exception e) { notes.Add("No value yet: " + e.Message + ". It keeps trying."); }
     new Draw.Look(Draw.Full(c, store.At("frames")));

@@ -59,6 +59,7 @@ A lock or shutdown still happens if you come back early. Stop your script, or pr
 | `overnight stop --lock` | Put everything back, then lock |
 | `overnight stop --shutdown` | Put everything back, then shut down, with 60 seconds to cancel |
 | `overnight status` | Show what is dark now and what it will go back to |
+| `overnight apply state.json` | Set the time limit, the ending and all cards from [one JSON file](docs/cards.md#everything-at-once-from-json) |
 | `overnight help` | Show all commands |
 
 ## Before you rely on it

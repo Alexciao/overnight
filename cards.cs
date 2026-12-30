@@ -7,6 +7,7 @@ using System.Security.Cryptography; using System.Text; using System.Text.Regular
 public class Card {
   public string Owner, Id, Component, Template, Screen = "auto";
   public Dictionary<string, string> Fields = new Dictionary<string, string>();
+  public Dictionary<string, string> Given;                    // the fields someone set, without what a file or command filled in
   public List<double> History = new List<double>();          // every number "value" has had, for charts
   public string File, Match, Run, Dir; public double Every;   // where a live card gets its values
   public long Created, Updated;                               // UTC ticks

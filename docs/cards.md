@@ -99,6 +99,34 @@ Giving a card a new file or command clears its old values, except the title. If 
 
 > **Only use commands you trust.** They run repeatedly, with your permissions. Pick commands that change nothing.
 
+## Everything at once, from JSON
+
+Instead of many commands, describe how things should be in a file:
+
+```json
+{
+  "hours": 10,
+  "atEnd": "nothing",
+  "cards": {
+    "list": { "title": "To do", "items": ["[x] Build", "[60%] Test", "[ ] Upload"] },
+    "progress": { "title": "Render", "run": "python status.py", "every": 60 },
+    "clock": { "screen": 2 }
+  }
+}
+```
+
+```powershell
+overnight apply state.json
+```
+
+- **`apply` sets.** A part you name becomes exactly that: these cards and no others, with no old fields. A part you leave out stays as it is. It starts the dark mode if you have not started yet.
+- **`patch` changes.** Only the fields you name change: `{"cards": {"progress": {"value": 40}}}`. `null` removes a field or a card.
+- **`atEnd`** is `nothing`, `lock` or `shutdown`. It happens at your next `overnight stop`.
+- A card is known by its name. If the name is not a kind of card, add `"kind": "list"`.
+- Everything is checked first. If anything is wrong, nothing changes, and the message names the place.
+
+`overnight status --json` prints how things are now, in the same shape. Use `-` instead of a file for standard input, and `--dry-run` to see what would change. The dark-mode options `dim`, `keep` and `only` work too, but count only when the mode begins. All keys: `overnight help apply`.
+
 ## Size and position
 
 This is automatic. overnight looks at what each card is and how much is in it:

@@ -71,5 +71,5 @@ Inside `each`:
 - Sizes are relative: the whole card is scaled to fit the screen.
 - Text wraps where it lets everything be larger. A card with a set `Width` of 100 or more keeps it.
 - The fields decide the place: a card with `percent` stretches along the bottom, one with `unit` or with `text` and `note` is small, and most others get the main space.
-- Someone may be asleep nearby. Avoid pure white, large bright areas and light backgrounds.
+- Someone may be asleep nearby. Use the brushes above, which are dim, and colour only for what matters. Avoid pure white, large bright areas and light backgrounds.
 - Cards are still images, redrawn when values change. Animations do not play.

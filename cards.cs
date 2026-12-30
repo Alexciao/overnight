@@ -90,7 +90,7 @@ public static class Source {
 
 public static class Fill {
   public static readonly string[] Own = { "percent", "rest", "shown", "limits", "limitsNote", "state", "left", "resets", "color", "points", "low", "high", "time", "date", "toneColor", "image", "cpu", "memory", "gpu", "item", "mark", "itemColor", "label", "number", "share", "shareRest" };
-  public static string Tone(Card c) { string s; c.Fields.TryGetValue("tone", out s); return s == "good" ? "#7FB58A" : s == "warn" ? "#D0A45C" : s == "bad" ? "#D07A72" : "#7C9CC4"; }
+  public static string Tone(Card c) { string s; c.Fields.TryGetValue("tone", out s); return s == "good" ? "#5C8064" : s == "warn" ? "#937544" : s == "bad" ? "#96564F" : "#566880"; }
   public static bool Number(string s, out double n) { return double.TryParse((s ?? "").Trim().TrimEnd('%').Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out n) && !double.IsNaN(n) && !double.IsInfinity(n); }
   static readonly Regex amount = new Regex(@"^\s*(.*?)\s*=\s*(-?[\d.,]+)\s*(\D*)$");   // label=12 min
   static IEnumerable<string> Split(string s) { return (s ?? "").Split('\n', '|').Select(x => x.Trim()).Where(x => x != ""); }
@@ -127,10 +127,10 @@ public static class Fill {
       Directory.CreateDirectory(pictures); var copy = Path.Combine(pictures, "pic_" + (p.ToLowerInvariant() + File.GetLastWriteTimeUtc(p).Ticks).GetHashCode().ToString("x8") + Path.GetExtension(p)); if (!File.Exists(copy)) { File.Copy(p, copy); File.SetLastWriteTimeUtc(copy, DateTime.UtcNow); } v["image"] = copy; }
     var t = Regex.Replace(c.Template, @"<!--.*?-->", "", RegexOptions.Singleline);
     t = Regex.Replace(t, @"\{\{#each\s+(\w+)\}\}(.*?)\{\{/each\}\}", m => { string list; if (!v.TryGetValue(m.Groups[1].Value, out list) || list.Trim() == "") return "";
-      if (m.Groups[1].Value == "limits") return string.Concat(list.Split('\n').Select(x => { var w = new Dictionary<string, string>(v); var k = x.Split('\t'); w["label"] = k[0]; w["left"] = k[1]; w["resets"] = k[2]; w["color"] = int.Parse(k[1]) <= 10 ? "#D07A72" : int.Parse(k[1]) <= 25 ? "#D0A45C" : "#7FB58A"; return Blanks(m.Groups[2].Value, w); }));
+      if (m.Groups[1].Value == "limits") return string.Concat(list.Split('\n').Select(x => { var w = new Dictionary<string, string>(v); var k = x.Split('\t'); w["label"] = k[0]; w["left"] = k[1]; w["resets"] = k[2]; w["color"] = int.Parse(k[1]) <= 10 ? "#96564F" : int.Parse(k[1]) <= 25 ? "#937544" : "#747474"; return Blanks(m.Groups[2].Value, w); }));
       c.Fields.TryGetValue("max", out s); var items = Items(list);
       return string.Concat(Amounts(list, s).Select((a, i) => { var w = new Dictionary<string, string>(v); string b = items[i].State; w["label"] = a.Label; w["number"] = a.Number; w["share"] = N(a.Share); w["shareRest"] = N(100 - a.Share); w["state"] = b; w["percent"] = N(items[i].Percent);
-        w["item"] = items[i].Text; w["mark"] = b == "done" ? "\u2713" : b == "doing" || b == "now" ? "\u25B8" : b == "fail" ? "!" : b == "todo" ? "\u25CB" : "\u2022"; w["itemColor"] = b == "done" ? "#7A7A7A" : b == "doing" || b == "now" ? "#D8D8D8" : b == "fail" ? "#D07A72" : "#A0A0A0"; return Blanks(m.Groups[2].Value, w); })); }, RegexOptions.Singleline);
+        w["item"] = items[i].Text; w["mark"] = b == "done" ? "\u2713" : b == "doing" || b == "now" ? "\u25B8" : b == "fail" ? "!" : b == "todo" ? "\u25CB" : "\u2022"; w["itemColor"] = b == "done" ? "#5C5C5C" : b == "doing" || b == "now" ? "#A0A0A0" : b == "fail" ? "#96564F" : "#747474"; return Blanks(m.Groups[2].Value, w); })); }, RegexOptions.Singleline);
     return Blanks(t, v); }
   static string Blanks(string t, Dictionary<string, string> v) {
     t = Regex.Replace(t, @"\{\{#if\s+(\w+)\}\}(.*?)\{\{/if\}\}", m => { string x; return v.TryGetValue(m.Groups[1].Value, out x) && x != "" ? m.Groups[2].Value : ""; }, RegexOptions.Singleline);

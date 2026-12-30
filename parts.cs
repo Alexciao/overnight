@@ -15,8 +15,8 @@ public class Mark : FrameworkElement {
   static Geometry Path(double s, params double[] p) { var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(p[0] * s, p[1] * s), true, false); for (int i = 2; i < p.Length; i += 2) c.LineTo(new Point(p[i] * s, p[i + 1] * s), true, true); } return g; }
   protected override void OnRender(DrawingContext d) { Draw(d, Math.Min(RenderSize.Width, RenderSize.Height), State, Percent, Color); }
   public static void Draw(DrawingContext d, double s, string State, double Percent, Brush Color) {
-    var mid = new Point(s / 2, s / 2); bool ring = State == "ring" || State == "now"; var color = Color ?? Paint.Of(State == "now" ? "#8FB0DC" : State == "fail" ? "#D07A72" : State == "done" ? "#7A7A7A" : "#9A9A9A");
-    if (ring) { double w = s * 0.19, r = (s - w) / 2; d.DrawEllipse(null, new Pen(Paint.Of("#383838"), w), mid, r, r); double p = Math.Max(0, Math.Min(100, Percent)) / 100;
+    var mid = new Point(s / 2, s / 2); bool ring = State == "ring" || State == "now"; var color = Color ?? Paint.Of(State == "now" || State == "doing" ? "#8C8C8C" : State == "fail" ? "#96564F" : "#5C5C5C");
+    if (ring) { double w = s * 0.19, r = (s - w) / 2; d.DrawEllipse(null, new Pen(Paint.Of("#262626"), w), mid, r, r); double p = Math.Max(0, Math.Min(100, Percent)) / 100;
       if (p >= 0.9999) d.DrawEllipse(null, new Pen(color, w), mid, r, r);
       else if (p > 0) { double a = p * 2 * Math.PI; var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(new Point(mid.X, mid.Y - r), false, false); c.ArcTo(new Point(mid.X + r * Math.Sin(a), mid.Y - r * Math.Cos(a)), new Size(r, r), 0, p > 0.5, SweepDirection.Clockwise, true, false); } d.DrawGeometry(null, new Pen(color, w), g); } }
     else if (State == "doing") d.DrawGeometry(color, P(color, s * 0.06), Path(s, 0.28, 0.16, 0.82, 0.5, 0.28, 0.84));
@@ -41,9 +41,9 @@ public abstract class Shaped : FrameworkElement {
 
 // A list. What is going on now is large; what is still to do is smaller, in columns, and in pages if there is too much of it. What is done is only counted.
 public class Steps : Shaped {
-  const double Big = 34, Ring = 60, Dot = 20, Gap = 9, BigGap = 12, ColGap = 48; const int MostBig = 8; public const double PageSeconds = 15;
+  const double Big = 30, Ring = 50, Dot = 20, SignGap = 18, Gap = 5.4, BigGap = 14, ColGap = 44; const int MostBig = 8; public const double PageSeconds = 15;
   class Line { public string Text, State; public double Percent; public bool Large; readonly Dictionary<double, FormattedText> t = new Dictionary<double, FormattedText>();
-    public FormattedText At(double w) { FormattedText f; if (!t.TryGetValue(w, out f)) t[w] = f = Say(Text, Large ? Big : Font, Paint.Of(Large ? State == "fail" ? "#E08A80" : "#E0E0E0" : State == "todo" || State == "plain" ? "#ABABAB" : "#D0D0D0"), w); return f; } }
+    public FormattedText At(double w) { FormattedText f; if (!t.TryGetValue(w, out f)) t[w] = f = Say(Text, Large ? Big : Font, Paint.Of(Large || State != "todo" && State != "plain" ? "#A0A0A0" : "#747474"), w); return f; } }
   List<Line> big, rest; int done, count;
   void Read() { if (big != null) return; var all = Fill.Items(Items).Select(x => new Line { Text = x.Text, State = x.State, Percent = x.Percent }).ToList(); count = all.Count; done = all.Count(x => x.State == "done");
     var now = all.Where(x => x.State == "now" || x.State == "doing" || x.State == "fail").ToList(); big = now.Take(MostBig).ToList(); foreach (var x in big) x.Large = true; rest = now.Skip(MostBig).Concat(all.Where(x => x.State == "todo" || x.State == "plain")).ToList(); }
@@ -52,25 +52,23 @@ public class Steps : Shaped {
   protected override Size Place(Shape s, double width) {
     Read(); things.Clear(); int cols = Math.Max(1, s.Cols), pages = Pages(s); double limit = s.Width > 0 ? s.Width : 760, y = 0, w = 0;
     string head = string.Join("  \u00B7  ", new[] { string.IsNullOrEmpty(Title) ? null : Title, done == 0 ? null : done == count ? "all " + done + " done" : done + " done", pages > 1 ? (Page % pages + 1) + " of " + pages : null }.Where(x => x != null));
-    if (head != "") { var t = Say(head, Small, Paint.Of("#9A9A9A"), 0); if (t.Width > 1100) t = Say(head, Small, Paint.Of("#9A9A9A"), 1100); things.Add(new Thing { T = t }); y = t.Height + 10; w = t.Width; }
+    if (head != "") { var t = Say(head, Small, Paint.Of("#747474"), 0); if (t.Width > 1100) t = Say(head, Small, Paint.Of("#747474"), 1100); things.Add(new Thing { T = t }); y = t.Height + 10; w = t.Width; }
     if (big.Count + rest.Count == 0) { if (count > 0) things.Add(new Thing { State = "done", X = 0, Y = y, W = Ring, H = Ring }); return new Size(Math.Max(w, Ring), y + (count > 0 ? Ring : 0)); }
-    double sign = big.Any(x => x.State == "now") ? Ring : Big, x0 = 0, bottom = y, top = y;
-    if (big.Count > 0) { var b = Columns(big, Math.Max(1, s.Now), limit * 1.25, sign, 18, BigGap, x0, y); bottom = y + b.Height; w = Math.Max(w, b.Width); if (s.Side) x0 = b.Width + ColGap * 1.5; else top = bottom + (rest.Count > 0 ? 18 : 0); }
-    if (rest.Count > 0) { Size b;
-      if (s.Rows == 0) b = Columns(rest, cols, limit, Dot, 12, Gap, x0, top);
-      else { int per = s.Rows * cols, from = Page % pages * per; var cw = new double[cols]; double high = 0, at = 0;   // the room is what the largest page needs, so all pages look alike
-        for (int i = 0; i < rest.Count; i++) { var t = rest[i].At(limit); cw[i % per / s.Rows] = Math.Max(cw[i % per / s.Rows], t.Width); if (i % per % s.Rows == 0) at = 0; at += Math.Max(Dot, t.Height) + Gap; high = Math.Max(high, at); }
-        for (int i = from; i < Math.Min(rest.Count, from + per); i++) { int c = (i - from) / s.Rows; if ((i - from) % s.Rows == 0) at = top; Put(rest[i], limit, Dot, 12, x0 + cw.Take(c).Sum() + c * (Dot + 12 + ColGap), at); at += Math.Max(Dot, rest[i].At(limit).Height) + Gap; }
-        b = new Size(cw.Sum() + cols * (Dot + 12 + ColGap) - ColGap, high - Gap); }
-      w = Math.Max(w, x0 + b.Width); bottom = Math.Max(bottom, top + b.Height); }
+    // One grid: the texts of the large and the small items start at the same places, and rows are level across the columns.
+    int n = Math.Max(1, s.Now), small = rest.Count == 0 ? 1 : s.Side || big.Count == 0 ? cols : Math.Max(1, cols / n), per = s.Rows > 0 ? s.Rows * cols : rest.Count, from = Page % pages * per; double sign = big.Count > 0 && !s.Side ? Ring : Dot, bottom = y;
+    double bw = big.Count == 0 ? 0 : Ring + SignGap + big.Max(l => l.At(limit * 1.25).Width), rw = rest.Count == 0 ? 0 : sign + SignGap + rest.Max(l => l.At(limit).Width);
+    if (big.Count > 0 && !s.Side && rest.Count > 0) { double pitch = Math.Max(bw + ColGap, small * (rw + ColGap)); bw = pitch - ColGap; rw = pitch / small - ColGap; }
+    if (big.Count > 0) { bottom = y + Grid(big, 0, big.Count, (big.Count + n - 1) / n, limit * 1.25, Ring, bw, BigGap, 0, y, true); w = Math.Max(w, Math.Min(n, big.Count) * (bw + ColGap) - ColGap); }
+    if (rest.Count > 0) { double x0 = big.Count > 0 && s.Side ? w + ColGap * 1.5 : 0, top = big.Count > 0 && !s.Side ? bottom + 24 : big.Count > 0 ? y + (Ring - 26.6) / 2 : y, high = 0; int rows = s.Rows > 0 ? s.Rows : (rest.Count + cols - 1) / cols;
+      for (int i = 0; i < rest.Count; i += per) high = Math.Max(high, Grid(rest, i, Math.Min(per, rest.Count - i), rows, limit, sign, rw, Gap, x0, top, i == from));   // every page gets the room of the largest one
+      w = Math.Max(w, x0 + cols * (rw + ColGap) - ColGap); bottom = Math.Max(bottom, top + high); }
     return new Size(Math.Ceiling(w), Math.Ceiling(bottom)); }
-  void Put(Line l, double limit, double sign, double gap, double x, double y) { var t = l.At(limit); double first = t.Baseline * 1.34, size = l.State == "now" || !l.Large ? sign : Big * 0.9; bool one = t.Height < first * 1.6;
-    double h = Math.Max(sign, t.Height), m = one ? (h - size) / 2 : Math.Max(0, (first - size) / 2); things.Add(new Thing { State = l.State, P = l.Percent, X = x + (sign - size) / 2, Y = y + m, W = size, H = size }); things.Add(new Thing { T = t, X = x + sign + gap, Y = y + (one ? (h - t.Height) / 2 : 0) }); }
-  // In reading order, down one column and then the next. The columns are as even as possible.
-  Size Columns(List<Line> l, int cols, double limit, double sign, double gap, double between, double x, double y) {
-    var h = l.Select(i => Math.Max(sign, i.At(limit).Height) + between).ToList(); double most = h.Max(), sum = h.Sum(); foreach (double t in Enumerable.Range(0, l.Count).SelectMany(a => { double q = 0; return h.Skip(a).Select(v => q += v).ToList(); }).Where(v => v >= most).OrderBy(v => v)) { int n = 1; double q = 0; foreach (var v in h) { if (q + v > t + 0.01) { n++; q = 0; } q += v; } if (n <= cols) { most = t; break; } }
-    double at = 0, wide = 0, left = x, high = 0; for (int i = 0; i < l.Count; i++) { if (at + h[i] > most + 0.01) { x += wide + ColGap; at = wide = 0; } Put(l[i], limit, sign, gap, x, y + at); at += h[i]; high = Math.Max(high, at); wide = Math.Max(wide, sign + gap + l[i].At(limit).Width); }
-    return new Size(x + wide - left, high - between); }
+  // Down one column and then the next. Gives the height.
+  double Grid(List<Line> l, int from, int count, int rows, double limit, double sign, double width, double gap, double x, double y, bool draw) {
+    var h = new double[Math.Min(rows, count)]; for (int i = 0; i < count; i++) h[i % rows] = Math.Max(h[i % rows], Math.Max(l[from + i].Large ? Ring : Dot, l[from + i].At(limit).Height));
+    if (draw) for (int i = 0; i < count; i++) Put(l[from + i], limit, sign, x + i / rows * (width + ColGap), y + h.Take(i % rows).Sum() + i % rows * gap); return h.Sum() + (h.Length - 1) * gap; }
+  void Put(Line l, double limit, double sign, double x, double y) { var t = l.At(limit); double size = !l.Large ? Dot : l.State == "now" ? Ring : Ring * 0.7, h = Math.Max(l.Large ? Ring : Dot, t.Height);
+    things.Add(new Thing { State = l.State, P = l.Percent, X = x + (sign - size) / 2, Y = y + (h - size) / 2, W = size, H = size }); things.Add(new Thing { T = t, X = x + sign + SignGap, Y = y + (h - t.Height) / 2 }); }
 }
 
 // Amounts to compare: a name and a number above each bar, so that names are never cut.
@@ -79,10 +77,10 @@ public class Bars : Shaped {
   public override int Count { get { return Read().Count; } }
   protected override Size Place(Shape s, double width) {
     things.Clear(); Read(); int cols = Math.Max(1, s.Cols), rows = (all.Count + cols - 1) / cols; const double gap = 40, bar = 12; double y = 0, w = (width - gap * (cols - 1)) / cols, bottom = 0;
-    if (!string.IsNullOrEmpty(Title)) { var t = Say(Title, Small, Paint.Of("#9A9A9A"), width); things.Add(new Thing { T = t }); y = t.Height + 6; }
-    var h = new double[Math.Max(1, rows)]; var texts = all.Select(a => { var n = Say(a.Number, Font, Paint.Of("#D0D0D0"), 0); return new { n, l = Say(a.Label, Font, Paint.Of("#C4C4C4"), Math.Max(40, w - n.Width - 14)) }; }).ToList(); for (int i = 0; i < all.Count; i++) h[i % rows] = Math.Max(h[i % rows], Math.Max(texts[i].l.Height, texts[i].n.Height));
+    if (!string.IsNullOrEmpty(Title)) { var t = Say(Title, Small, Paint.Of("#747474"), width); things.Add(new Thing { T = t }); y = t.Height + 6; }
+    var h = new double[Math.Max(1, rows)]; var texts = all.Select(a => { var n = Say(a.Number, Font, Paint.Of("#A0A0A0"), 0); return new { n, l = Say(a.Label, Font, Paint.Of("#A0A0A0"), Math.Max(40, w - n.Width - 14)) }; }).ToList(); for (int i = 0; i < all.Count; i++) h[i % rows] = Math.Max(h[i % rows], Math.Max(texts[i].l.Height, texts[i].n.Height));
     for (int i = 0; i < all.Count; i++) { int r = i % rows; double x = i / rows * (w + gap), at = y + h.Take(r).Sum() + r * (bar + 16), line = at + h[r] + 4; things.Add(new Thing { T = texts[i].l, X = x, Y = at + h[r] - texts[i].l.Height }); things.Add(new Thing { T = texts[i].n, X = x + w - texts[i].n.Width, Y = at + h[r] - texts[i].n.Height });
-      things.Add(new Thing { B = Paint.Of("#2C2C2C"), X = x, Y = line, W = w, H = bar }); if (all[i].Share > 0) things.Add(new Thing { B = Color, X = x, Y = line, W = w * all[i].Share / 100, H = bar }); bottom = Math.Max(bottom, line + bar); }
+      things.Add(new Thing { B = Paint.Of("#232323"), X = x, Y = line, W = w, H = bar }); if (all[i].Share > 0) things.Add(new Thing { B = Color, X = x, Y = line, W = w * all[i].Share / 100, H = bar }); bottom = Math.Max(bottom, line + bar); }
     return new Size(width, Math.Max(bottom, y)); }
 }
 }

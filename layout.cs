@@ -28,7 +28,7 @@ public class Item {
   public Box Size(Shape s) { Box b; if (!known.TryGetValue(s, out b)) known[s] = b = Look.Size(s); return b; }
   // Every way to draw it without pages.
   public Shape[] Shapes { get { if (shapes == null) { var r = new List<Shape>();
-        if (List) { foreach (double w in new[] { 760, 520, 380, 280 }) for (int c = 1; c <= Math.Max(1, Math.Min(4, Look.Rest)); c++) for (int n = 1; n <= Math.Max(1, Math.Min(3, Look.Going)); n++) foreach (bool side in Look.Rest > 0 && Look.Going > 0 ? new[] { false, true } : new[] { false }) r.Add(new Shape { Cols = c, Now = n, Width = w, Side = side }); }
+        if (List) { foreach (double w in new[] { 760, 520, 380, 280 }) for (int c = 1; c <= Math.Max(1, Math.Min(6, Look.Rest)); c++) for (int n = 1; n <= Math.Max(1, Math.Min(3, Look.Going)); n++) foreach (bool side in Look.Rest > 0 && Look.Going > 0 ? new[] { false, true } : new[] { false }) if (side || Look.Rest == 0 || Look.Going == 0 || c % n == 0 && c / n <= 3) r.Add(new Shape { Cols = c, Now = n, Width = w, Side = side }); }
         else if (Card.Fixed) r.Add(new Shape { Width = 760 });
         else foreach (double w in Role == Role.Small ? new[] { 760, 540, 360 } : new[] { 1100, 760, 540, 400 }) r.Add(new Shape { Width = w });
         shapes = r.ToArray(); } return shapes; } }
@@ -62,7 +62,7 @@ public static class Layouts {
       foreach (double need in new[] { Readable, 1.6, 1.2, 0.9, Smallest }) { if (Best(l, free, cap, Math.Min(need, cap), Two, Two, Two) == null) continue;
         // First roughly, then finer around the best.
         best = Best(l, free, cap, Math.Min(need, cap), Rough, Rough, Rough);
-        Func<Func<Item, bool>, double[]> near = f => { var p = best.Spots.FirstOrDefault(q => f(q.I)); double k = p == null ? 1 : p.K * 4 / cap; return new[] { 1.18, 1.08, 1, 0.92, 0.85 }.Select(q => q * k).Where(q => q <= 4 && q >= Smallest).ToArray(); };
+        Func<Func<Item, bool>, double[]> near = f => { var p = best.Spots.FirstOrDefault(q => f(q.I)); double k = p == null ? 1 : p.K * 4 / cap; var main = best.Spots.FirstOrDefault(q => q.I.List); return new[] { 1.18, 1.08, 1, 0.92, 0.85 }.Select(q => q * k).Concat(main == null ? new double[0] : new[] { main.K * 4 / cap }).Distinct().Where(q => q <= 4 && q >= Smallest).ToArray(); };
         if (l.Any(i => i.Role == Role.Main || i.Role == Role.Dock)) { var fine = Best(l, free, cap, Math.Min(need, cap), near(i => i.Role == Role.Small), near(i => i.Role == Role.Dock), near(i => i.Role == Role.Clock || i.Role == Role.Small)); if (fine != null && fine.Cost < best.Cost) best = fine; }
         break; }
       if (best != null) break; leftOut.Insert(0, l[l.Count - 1]); l.RemoveAt(l.Count - 1); }   // no room even when tiny: the last one goes
@@ -89,11 +89,12 @@ public static class Layouts {
     foreach (bool foot in docks.Count > 0 && small.Count > 0 ? new[] { true, false } : new[] { false })
       foreach (double ks in foot ? small1 : new[] { 1.0 }) { var row = foot ? Line(small, ks, free.W * 0.6) : new Row(); if (row == null) continue;
         foreach (double kd in docks.Count > 0 ? dock1 : new[] { 1.0 }) {
-          double left = foot ? row.W + Gap * 1.6 : 0; var bars = docks.Count > 0 ? Stack(docks, kd, free.W - left) : new Row(); if (bars == null) continue;
+          if (foot && Math.Abs(kd / ks - 1) > 0.001) continue; double left = foot ? row.W + Gap * 1.6 : 0; var bars = docks.Count > 0 ? Stack(docks, kd, free.W - left) : new Row(); if (bars == null) continue;
           double h = Math.Max(row.H, bars.H); if (h > free.H) continue; var body = new Box(free.X, free.Y, free.W, free.H - (h > 0 ? h + Gap * 1.3 : 0));
           var others = foot ? new List<Item>() : small; Try t;
           if (mains.Count == 0) t = clocks.Count + others.Count == 0 ? new Try() : body.H < 60 ? null : Few(clocks, others, body, cap); else t = Body(clocks.Concat(others).ToList(), mains, body, cap, need, side1, best == null ? double.MaxValue : best.Cost - Bill(docks, kd) - Bill(foot ? small : null, ks));
           if (t == null) continue; if (!foot && docks.Count > 0 && mains.Count > 0) t.Cost += 0.4 * small.Count(i => !i.Caption);   // compact cards belong beside a bar, not in the way of what there is to read
+          var list = t.Spots.FirstOrDefault(p => p.I.List); if (list != null && docks.Count > 0) { t.Cost += 0.8 * Math.Abs(Math.Log(kd / list.K)); foreach (var p in t.Spots) if (p.I.List && Math.Abs(p.Slot.X - free.X) < 1) p.AX = 0; }   // the same text size and the same left edge on the whole screen
           t.Cost += Bill(docks, kd) + Bill(foot ? small : null, ks); if (best != null && t.Cost >= best.Cost) continue;
           double y = free.Y + free.H - h; foreach (var p in row.Spots) t.Spots.Add(new Spot { I = p.I, K = p.K, S = p.S, Slot = new Box(free.X + p.Slot.X, y, p.Slot.W, h) });
           foreach (var p in bars.Spots) t.Spots.Add(new Spot { I = p.I, K = p.K, S = p.S, AX = 0, Slot = new Box(free.X + left, y + (h - bars.H) / 2 + p.Slot.Y, p.Slot.W, p.Slot.H) }); best = t; } }
@@ -133,7 +134,7 @@ public static class Layouts {
       double y = r.Y, all = groups.Sum(g => g.Max(weigh)), room = r.H - Gap * (rows - 1); var t = new Try(); bool ok = room > 0;
       foreach (var g in groups) { double h = room * g.Max(weigh) / all, x = r.X, w = r.W - Gap * 2 * (g.Count - 1), sum = g.Sum(weigh); if (w <= 0) ok = false; if (!ok) break;
         foreach (var i in g) { var slot = new Box(x, y, w * weigh(i) / sum, h); var f = Fit(i, slot.W, slot.H, cap, need); if (f == null) { ok = false; break; } t.Spots.Add(new Spot { I = i, K = f.K, S = f.S, Slot = slot }); x += slot.W + Gap * 2; } y += h + Gap; }
-      if (!ok) continue; var lists = t.Spots.Where(p => p.I.List).ToList(); if (lists.Count > 1) { double k = lists.Min(p => p.K); foreach (var p in lists) p.K = k; }
+      if (!ok) continue; var lists = t.Spots.Where(p => p.I.List).ToList(); if (lists.Count > 1) { foreach (var p in lists) p.AY = 0; double k = lists.Min(p => p.K); foreach (var p in lists) p.K = k; }
       t.Cost = t.Spots.Sum(p => Cost(p.I, p.K) + (p.I.List && p.I.Look.Pages(p.S) > 1 ? 0.2 + 0.4 * p.I.Look.Pages(p.S) : 0)); if (best == null || t.Cost < best.Cost - 1e-9) best = t; }
     return best; }
 

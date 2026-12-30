@@ -10,11 +10,11 @@ public static class Draw {
   // What every card gets around it. Colours are soft on purpose: someone may sleep next to this.
   const string Head = @"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:o='clr-namespace:Overnight.Parts;assembly={1}' Background='Black' Padding='4' TextOptions.TextFormattingMode='Ideal' Typography.NumeralAlignment='Tabular' TextBlock.TextAlignment='Center'>
 <Border.Resources>
-  <SolidColorBrush x:Key='Text' Color='#C4C4C4'/><SolidColorBrush x:Key='Quiet' Color='#9A9A9A'/><SolidColorBrush x:Key='Track' Color='#2C2C2C'/><SolidColorBrush x:Key='Tone' Color='{0}'/>
-  <Style TargetType='TextBlock'><Setter Property='FontFamily' Value='Segoe UI'/><Setter Property='FontSize' Value='20'/><Setter Property='Foreground' Value='#C4C4C4'/><Setter Property='TextWrapping' Value='Wrap'/></Style>
-  <Style x:Key='Big' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='28'/><Setter Property='Foreground' Value='#D8D8D8'/></Style>
-  <Style x:Key='Small' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='18'/><Setter Property='Foreground' Value='#9A9A9A'/></Style>
-  <Style x:Key='Mono' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontFamily' Value='Cascadia Mono, Consolas'/><Setter Property='FontSize' Value='15'/><Setter Property='Foreground' Value='#A0A0A0'/><Setter Property='TextAlignment' Value='Left'/></Style>
+  <SolidColorBrush x:Key='Text' Color='#A0A0A0'/><SolidColorBrush x:Key='Quiet' Color='#747474'/><SolidColorBrush x:Key='Track' Color='#232323'/><SolidColorBrush x:Key='Tone' Color='{0}'/>
+  <Style TargetType='TextBlock'><Setter Property='FontFamily' Value='Segoe UI'/><Setter Property='FontSize' Value='20'/><Setter Property='Foreground' Value='#A0A0A0'/><Setter Property='TextWrapping' Value='Wrap'/></Style>
+  <Style x:Key='Big' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='30'/><Setter Property='Foreground' Value='#A0A0A0'/></Style>
+  <Style x:Key='Small' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontSize' Value='18'/><Setter Property='Foreground' Value='#747474'/></Style>
+  <Style x:Key='Mono' TargetType='TextBlock' BasedOn='{{StaticResource {{x:Type TextBlock}}}}'><Setter Property='FontFamily' Value='Cascadia Mono, Consolas'/><Setter Property='FontSize' Value='15'/><Setter Property='Foreground' Value='#808080'/><Setter Property='TextAlignment' Value='Left'/></Style>
 </Border.Resources><StackPanel>";
 
   public static string Full(Card c, string pictures) {

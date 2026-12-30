@@ -3,11 +3,11 @@ Fields: none
 Example: overnight show usage -->
 <StackPanel>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">{{#each limits}}
-    <StackPanel Margin="10,0">
-      <Grid><o:Mark Width="104" Height="104" State="ring" Percent="{{left}}" Color="{{color}}"/><TextBlock FontSize="28" Foreground="#D8D8D8" Text="{{left}}%" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
-      <TextBlock FontSize="22" Text="{{label}}" Margin="0,2,0,0"/>
-      <TextBlock Style="{StaticResource Small}" FontSize="16" Text="{{resets}}"/>
+    <StackPanel Margin="0,0,24,0">
+      <Grid><o:Mark Width="84" Height="84" State="ring" Percent="{{left}}" Color="{{color}}"/><TextBlock FontSize="20" Text="{{left}}%" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+      <TextBlock FontSize="20" Text="{{label}}" Margin="0,2,0,0"/>
+      <TextBlock Style="{StaticResource Small}" Text="{{resets}}"/>
     </StackPanel>{{/each}}
   </StackPanel>
-  <TextBlock Style="{StaticResource Small}" FontSize="16" Text="{{limitsNote}}" Margin="0,2,0,0"/>
+  <TextBlock Style="{StaticResource Small}" Text="{{limitsNote}}" Margin="0,2,0,0"/>
 </StackPanel>

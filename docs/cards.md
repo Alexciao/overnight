@@ -143,6 +143,6 @@ You can show up to 8 cards, and so can each agent. Fewer cards are larger.
 
 ## Keep it dim and private
 
-Cards use soft colours on black. Pictures are shown at half brightness; `opacity=1` shows them in full.
+Cards are dim grey on black, so you can sleep next to them. Colour is only for bars, failures and limits that run low. Pictures are shown at half brightness; `opacity=1` shows them in full.
 
 Anyone in the room can read a card, so keep passwords, keys and private messages off them.

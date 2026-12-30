@@ -39,17 +39,32 @@ overnight hide --all
 |---|---|---|
 | `clock` | Time and date | `overnight show clock` |
 | `task` | What is happening now | `overnight show task "Exporting" note="Part 2"` |
-| `progress` | A bar with a percentage | `overnight show progress "Render" 420 max=1000` |
+| `progress` | A bar with a percentage, as wide as the screen | `overnight show progress "Render" 420 max=1000` |
 | `stat` | One large number | `overnight show stat "Tests passed" 55 unit="of 55" tone=good` |
 | `chart` | A number over time | `overnight show chart "Loss" 0.42` |
 | `bars` | Amounts side by side | `overnight show bars "Minutes" "Intro=12\|Chase=31"` |
-| `list` | Steps and their state | `overnight show list "Release" "[x] Build\|[>] Test\|[ ] Upload"` |
+| `list` | Steps and their state | `overnight show list "Release" "[x] Build\|[60%] Test\|[ ] Upload"` |
 | `log` | The last lines of text | `overnight show log "Build" --file build.log` |
 | `text` | A title and any text | `overnight show text title="Note" "Report is ready"` |
 | `image` | A picture file | `overnight show image plot.png` |
+| `usage` | What is left of Claude's usage limits. Needs [T3 Code](#usage-limits) | `overnight show usage` |
 | `pc` | Processor, memory and graphics load (graphics: NVIDIA only) | `overnight show pc` |
 
-In a list, `[x]` is done, `[>]` is in progress, `[ ]` is to do and `[!]` failed.
+### Lists
+
+| Write | Meaning | Looks like |
+|---|---|---|
+| `[60%] Test` or `Test (60%)` | In progress, this far | Large, with a ring |
+| `[>] Test` | In progress | Large, with an arrow |
+| `[!] Test` | Failed | Large, with a red cross |
+| `[ ] Test` | To do | Smaller |
+| `[x] Test` | Done | Only counted: "9 done" |
+
+Give the whole list, however long. If it does not fit at a readable size, the items still to do take turns: a new page every 15 seconds, marked "2 of 4".
+
+### Usage limits
+
+`usage` shows how much is **left** of Claude's 5-hour and weekly limits, and when each one starts again. It works only with T3 Code, which keeps these numbers in a file on your PC (`.t3\caches\claudeAgent.json` in your user folder). overnight reads only the limits, and sends nothing. If the numbers are over 30 minutes old, the card says when they were checked.
 
 `overnight help KIND` lists the fields of one kind. `tone=good`, `warn` or `bad` changes the colour.
 
@@ -80,11 +95,20 @@ overnight show stat "Queue" --run "python status.py" --every 60
 
 A command that prints JSON, such as `{"value": 42, "note": "ok"}`, fills several fields at once. It must finish within 20 seconds.
 
+Giving a card a new file or command clears its old values, except the title. If a value is larger than `max`, the card shows more than 100% and `show` warns you.
+
 > **Only use commands you trust.** They run repeatedly, with your permissions. Pick commands that change nothing.
 
 ## Size and position
 
-Cards are arranged automatically: as large as they fit, never overlapping. Fewer cards means larger cards. You can show up to 8, and so can each agent.
+This is automatic. overnight looks at what each card is and how much is in it:
+
+- A list, a text, a chart or a picture gets most of the screen.
+- Progress and bars go along the bottom, from side to side. Small cards such as `usage` or `stat` stand beside them.
+- The clock takes a corner, or the middle when it is alone.
+- A new value or a ticked item does not move the other cards.
+
+You can show up to 8 cards, and so can each agent. Fewer cards are larger.
 
 - `--screen 2` puts a card on another screen, and `--screen all` on every screen. `overnight cards` lists the screen numbers.
 - `overnight settings size=1.5` sets the largest card size, from 0.2 to 5. The default is 2, and 1 is still readable from a bed.

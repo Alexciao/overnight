@@ -92,8 +92,8 @@ and light with its value now and the value it will get back." },
 What it says: field=value. Text without a name is the title or text, a bare number
 is the value. An empty field=  clears it.
 
-Place and size are automatic: cards are as large as possible and never on top of
-each other. Fewer cards are larger. On another screen: --screen 2, or --screen all.
+Place and size are automatic: lists get the most room, bars go along the bottom, and
+a long list turns its pages by itself. On another screen: --screen 2, or --screen all.
 
 Cards that keep themselves up to date
   --file FILE    follow the end of a file
@@ -101,6 +101,7 @@ Cards that keep themselves up to date
                  JSON fills several fields
   --match REGEX  take only the last match; (...) is the value, (?<note>...) fills a field
   --every N      seconds in between (5 for a file, 15 for a command, at least 2)
+  A new file or command clears the old fields, except the title.
 
   overnight show progress ""Render"" --file render.log --match ""(\d+)%""
 

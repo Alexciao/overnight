@@ -4,9 +4,9 @@
 
 Turning a monitor off or letting the PC sleep can stall a render, a download or a coding agent. overnight leaves Windows awake and makes it *look* off: screens black, sound muted, supported lights out. When you come back, or when the work is done, your settings are restored.
 
-![A black screen showing a clock, a task, a progress bar, a chart and a list of steps](docs/cards.png)
+![A black screen with a list of jobs, a ring showing how far each one is, two rings for usage limits, and a progress bar along the bottom](docs/cards.png)
 
-*Optional [cards](docs/cards.md) show how the work is going, readable from across the room.*
+*Optional [cards](docs/cards.md) show how the work is going, readable from across the room. You say what to show; the layout is automatic.*
 
 ## Install
 

@@ -81,11 +81,17 @@ Good to know:
 
 ## Privacy and files
 
-overnight does not connect to the network. A [card command](cards.md#cards-that-update-themselves) that you give it can.
+overnight does not connect to the network. The [usage card](cards.md#usage-limits) reads one file of T3 Code on this PC. A [card command](cards.md#cards-that-update-themselves) that you give it can.
 
 Everything it stores is in `%LOCALAPPDATA%\Overnight`: saved values, settings, cards and `overnight.log`, which records what happened.
 
 The black cover and the cards are excluded from screenshots and screen recordings.
+
+## Card layout
+
+overnight tries many arrangements and keeps the one whose smallest text is the easiest to read. Text in a list has a minimum size, meant for reading from about 4 metres. A list that would need smaller text is shown in pages instead. On a very crowded screen text can still get smaller, and `show` tells you if a card has no room.
+
+The arrangement stays until a card no longer fits in its place or becomes much smaller.
 
 ## Resource use
 

@@ -44,11 +44,11 @@ Later, change only what changed:
 overnight show task note="Scene 4 of 7"
 ```
 
-Cards are placed and sized automatically, as large as fits, so the user can read them from bed. Fewer cards and fewer words are larger.
+Cards are placed and sized automatically, so the user can read them from across the room. Do not shorten lists or arrange anything yourself. Fewer cards are larger.
 
 - **The clock stays** from start to stop, unless the user wants none.
 - **No light.** Someone may be asleep: no bright pictures or light backgrounds, unless the user asks. Give plots a black background.
-- **One more card at most**, two if really useful, and only for what the user would want to know from bed, such as how far a long render is. Read [cards.md](cards.md) first. Show only numbers you measured.
+- **One more card at most**, two if really useful, and only for what the user would want to know from bed, such as how far a long render is, or the list of all jobs. Read [cards.md](cards.md) first. Show only numbers you measured.
 - **Update rarely:** a new phase, a failure, being stuck. For anything that changes all the time, use a card that updates itself.
 - **Nothing private:** no passwords, keys, messages or other people's data. Anyone in the room can read it.
 - A card is never worth waiting for. If one fails, go on. If the answer says overnight is off, the user is back: stop updating.

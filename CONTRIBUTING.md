@@ -8,7 +8,7 @@ Bug reports and pull requests are welcome.
 
 ## Build and test
 
-Run `overnight stop` first, then:
+If overnight is running from this same folder, run `overnight stop` first. A copy in another folder can be built at any time.
 
 ```powershell
 .\build.ps1
@@ -31,6 +31,7 @@ The tests run the real commands against a simulated PC. They do not touch your s
 | `help.cs` | Command-line parsing and help text |
 | `cards.cs` | Card storage, live updates, templates |
 | `layout.cs` | Card position and size |
+| `parts.cs` | Rings, lists and bars, for the templates |
 | `draw.cs` | Card drawing, in its own process |
 | `components/` | One template per [kind of card](components/README.md) |
 | `skill/` | The Claude Code skill |

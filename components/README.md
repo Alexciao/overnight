@@ -42,20 +42,34 @@ Values are escaped, so any text is safe. An empty `TextBlock` takes no space.
 | `image` | A safe copy of the picture in `file`, for `<Image Source="{{image}}"/>` |
 | `toneColor` | The colour for `tone` |
 
+| `shown` | Like `percent`, but not limited to 100 |
+
 Inside `each`:
 
 | Name | Value |
 |---|---|
 | `item` | The item's text |
-| `mark`, `itemColor` | Symbol and colour for `[x]`, `[>]`, `[ ]`, `[!]` |
+| `state`, `percent` | `done`, `now` (with a percent), `doing`, `todo`, `fail` or `plain`, and the percent |
+| `mark`, `itemColor` | A character and a colour for the state |
 | `label`, `number` | The two sides of `label=12` |
 | `share`, `shareRest` | The number as a share of the largest (or `max`), and the remainder |
+
+`{{#each limits}}` goes through Claude's usage limits (T3 Code only) with `label`, `left`, `resets` and `color`. `limitsNote` says what is wrong or old.
+
+## Ready-made parts
+
+| Part | Draws |
+|---|---|
+| `<o:Mark State="ring" Percent="60" Width="80" Height="80"/>` | A ring, or another list mark with a different `State` |
+| `<o:Steps Title="{{title}}" Items="{{items}}"/>` | A list, with columns and pages |
+| `<o:Bars Title="{{title}}" Items="{{items}}" Max="{{max}}" Color="{StaticResource Tone}"/>` | Labelled bars |
 
 ## Design
 
 - Text styles: the default (size 20), `Big`, `Small`, `Mono`.
 - Brushes: `Text`, `Quiet`, `Track`, `Tone`.
 - Sizes are relative: the whole card is scaled to fit the screen.
-- Text wraps at 760, or 540 if that lets everything be larger. Set a fixed `Width` only where needed, such as for a bar.
+- Text wraps where it lets everything be larger. A card with a set `Width` of 100 or more keeps it.
+- The fields decide the place: a card with `percent` stretches along the bottom, one with `unit` or with `text` and `note` is small, and most others get the main space.
 - Someone may be asleep nearby. Avoid pure white, large bright areas and light backgrounds.
 - Cards are still images, redrawn when values change. Animations do not play.

@@ -5,21 +5,22 @@
 ## Pick the kind
 
 - what you are doing: `overnight show task "Rendering" note="Scene 3 of 7"`
-- how far something is, or how much of a limit is used: `overnight show progress "Render" 420 max=1000 note="about 40 minutes left"`
+- how far something is: `overnight show progress "Render" 420 max=1000 note="about 40 minutes left"`
 - one number: `overnight show stat "Tests passed" 55 unit="of 55" tone=good`
 - a number over time: `overnight show chart "Loss" 0.42`, then `overnight show chart 0.40`
 - amounts side by side: `overnight show bars "Minutes per scene" "Intro=12|Chase=31"`
 - several jobs, each from 0 to 100: `overnight show bars "Scenes" "One=100%|Two=64%" max=100`
-- steps: `overnight show list "Release" "[x] Build|[>] Test|[ ] Upload|[!] Failed"`
+- all the jobs: `overnight show list "Release" "[x] Build|[60%] Test|[>] Check|[ ] Upload|[!] Sign"`
+  - `[60%]` is going on and gets a large ring, `[>]` is going on without a number, `[ ]` to do, `[x]` done, `[!]` failed
+  - give every item, however many: a long list turns its pages by itself. Do not shorten it, split it, or draw percents with characters
+- what is left of Claude's limits: `overnight show usage`. It updates by itself. It needs T3 Code; without it, the command says so and shows nothing
 - what a program prints: `overnight show log "Build" --file build.log`
 - your own lines: `overnight show log add="Scene 3 done"`
 - a plot or a finished frame, only if it is dark: `overnight show image plot.png`
 
 Others: `text`, `clock`, `pc`. `tone=good`, `warn` or `bad` changes the colour.
 
-Showing a card that is there changes only the fields you give. `--id NAME` makes a second one of the same kind; use that name from then on. `overnight hide NAME` takes one away. Your cards also go away when you stop.
-
-Show a usage limit only if you can read the real number.
+Showing a card that is there changes only the fields you give. A new `--run` or `--file` clears the old fields except the title. `--id NAME` makes a second one of the same kind; use that name from then on. `overnight hide NAME` takes one away. Your cards also go away when you stop.
 
 ## Cards that update themselves
 
@@ -36,6 +37,6 @@ overnight show stat "Queue" --run "python status.py" --every 60
 
 ## Place and size
 
-Automatic: as large as possible, never overlapping, on a screen that is lit. `--screen 2`, or `all`, only if the user wants it. For all cards and for good: `overnight settings size=1.5` (2 is the default, smaller numbers are smaller).
+Automatic, from what each card is and how much is in it. Do not try to steer it: give the whole content in the card that fits it, and the tool picks sizes, columns and pages. It uses a screen that is lit. `--screen 2`, or `all`, only if the user wants it. For all cards and for good: `overnight settings size=1.5` (2 is the default, smaller numbers are smaller).
 
 A note says so if a card has no room or its screen is off. Do not restart overnight for that.

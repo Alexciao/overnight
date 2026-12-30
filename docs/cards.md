@@ -39,7 +39,7 @@ overnight hide --all
 |---|---|---|
 | `clock` | Time and date | `overnight show clock` |
 | `task` | What is happening now | `overnight show task "Exporting" note="Part 2"` |
-| `progress` | A bar with a percentage, as wide as the screen | `overnight show progress "Render" 420 max=1000` |
+| `progress` | A bar with a percentage, as wide as the screen. `hide=percent` leaves out the number | `overnight show progress "Render" 420 max=1000` |
 | `stat` | One large number | `overnight show stat "Tests passed" 55 unit="of 55" tone=good` |
 | `chart` | A number over time | `overnight show chart "Loss" 0.42` |
 | `bars` | Amounts side by side | `overnight show bars "Minutes" "Intro=12\|Chase=31"` |

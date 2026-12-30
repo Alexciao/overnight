@@ -118,7 +118,8 @@ public static class Fill {
     if (c.Uses("percent") || c.Uses("rest")) {
       c.Fields.TryGetValue("value", out s); if (!Number(string.IsNullOrEmpty(s) ? "0" : s, out value)) throw new Exception("value must be a number, not \"" + s + "\"");
       if (!c.Fields.TryGetValue("max", out s) || !Number(s, out max) || max <= 0 || (s = Value(c)).EndsWith("%")) max = 100;   // "32%" is a percent, whatever max says
-      double p = Math.Max(0, Math.Min(100, value / max * 100)); v["percent"] = N(Math.Floor(p)); v["rest"] = N(100 - Math.Floor(p)); v["shown"] = N(Math.Floor(Math.Max(0, value / max * 100))); }   // more than 100% is shown as such: then value or max is wrong
+      double p = Math.Max(0, Math.Min(100, value / max * 100)); v["percent"] = N(Math.Floor(p)); v["rest"] = N(100 - Math.Floor(p)); v["shown"] = N(Math.Floor(Math.Max(0, value / max * 100)));
+      if (c.Uses("hide") && c.Fields.TryGetValue("hide", out s) && s != "") { if (s != "percent") throw new Exception("hide can only be percent, not \"" + s + "\""); v["shown"] = ""; } }   // more than 100% is shown as such: then value or max is wrong
     if (c.Uses("limits")) Limits.Add(v);
     if (c.Uses("points")) { var h = c.History.Count > 1 ? c.History : new List<double> { 0, 0 }; v["points"] = string.Join(" ", h.Select((y, i) => N(i) + "," + N(-y))); }
     if (c.History.Count > 0) { v["low"] = N(c.History.Min()); v["high"] = N(c.History.Max()); }

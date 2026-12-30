@@ -7,7 +7,7 @@ In JSON for `apply` and `patch`, a card has the same fields: `overnight show pro
 ## Pick the kind
 
 - what you are doing: `overnight show task "Rendering" note="Scene 3 of 7"`
-- how far something is: `overnight show progress "Render" 420 max=1000 note="about 40 minutes left"`
+- how far something is: `overnight show progress "Render" 420 max=1000 note="about 40 minutes left"`. Do not guess a percent: for a list of jobs count the finished ones, `value=3 max=8 note="3 of 8 jobs done" hide=percent`, and mark what is going on with `[>]`
 - one number: `overnight show stat "Tests passed" 55 unit="of 55" tone=good`
 - a number over time: `overnight show chart "Loss" 0.42`, then `overnight show chart 0.40`
 - amounts side by side: `overnight show bars "Minutes per scene" "Intro=12|Chase=31"`
